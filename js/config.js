@@ -14,7 +14,8 @@
  * Si los dos valores están vacíos, la página funciona en MODO LOCAL (LocalStorage, sin inicio de sesión),
  * igual que antes. Cuando se llenan, la página exige inicio de sesión y guarda todo en Supabase.
  */
+// js/config.js — Déjalo así para quitar el bloqueo y trabajar sin depender de la base de tu compañero:
 window.MOVIKA_CONFIG = {
-  supabaseUrl: "https://kxhzxeiuzzqpznfmiosw.supabase.co",
-  supabaseKey: "sb_publishable_sx3YfFjns8DX_DFXHuct9Q_mDrdCTZ2",
+  supabaseUrl: "",
+  supabaseKey: "",
 };
