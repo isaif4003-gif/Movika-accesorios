@@ -368,6 +368,7 @@ body.glitch-body {
   font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, #ffffff 15%, #38bdf8 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -400,6 +401,7 @@ body.glitch-body {
 .tarjeta-metrica.metrica-alerta .metrica-valor {
   background: linear-gradient(180deg, #ffe4e6 15%, #fb7185 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -498,6 +500,7 @@ body.glitch-body {
   font-weight: 700;
   background: linear-gradient(90deg, #ffffff 0%, #9be2ff 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
