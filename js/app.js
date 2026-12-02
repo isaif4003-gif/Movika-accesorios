@@ -186,7 +186,10 @@
                   : ""
               }
               ${c.notasPreferencias ? "<p>" + escapar(c.notasPreferencias) + "</p>" : ""}
-            </article>`;
+      <div class="acciones">
+        <button type="button" class="boton boton-chico" data-eliminar-cliente="${c.idCliente}">Eliminar</button>
+      </div>
+    </article>`;
         })
         .join("");
     }
@@ -232,7 +235,24 @@
     });
 
     pintarLista();
-  }
+    contenedor.querySelector("#cli-lista").addEventListener("click", async function (evento) {
+    const btn = evento.target.closest("button[data-eliminar-cliente]");
+    if (!btn) return;
+    const id = Number(btn.getAttribute("data-eliminar-cliente"));
+    if (!window.confirm("¿Seguro que quieres eliminar este cliente?")) return;
+
+    btn.disabled = true;
+    try {
+      await window.Datos.eliminarCliente(id);
+      if (mi !== vistaActiva) return;
+      mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente eliminado.");
+      await pintarLista();
+    } catch (error) {
+      btn.disabled = false;
+      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
+    }
+  });
+}
 
   // ==================================================================
   // PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2)

@@ -141,6 +141,17 @@
       return fila ? aCliente(fila) : null;
     }
 
+    async function eliminarCliente(id) {
+  const pedidos = await esperar(
+    cliente.from("pedidos").select("id").eq("id_cliente", Number(id)).limit(1)
+  );
+  if (pedidos && pedidos.length > 0) {
+    throw new Error("No se puede eliminar este cliente porque ya tiene pedidos registrados.");
+  }
+  await esperar(cliente.from("clientes").delete().eq("id", Number(id)));
+  return true;
+}
+
     // ---- Productos (RF2) ----
     async function guardarProducto(d) {
       const x = d || {};
@@ -240,7 +251,7 @@
       ESTADOS,
       TIPOS_ACCESORIO,
       inicializarDatos: async () => true,
-      guardarCliente, obtenerClientes, obtenerClientePorId,
+      guardarCliente, obtenerClientes, obtenerClientePorId, eliminarCliente,
       guardarProducto, obtenerProductos, obtenerProductoPorId,
       guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
       obtenerPartidasDePedido,

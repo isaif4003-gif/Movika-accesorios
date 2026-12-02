@@ -263,6 +263,20 @@
     return p || null;
   }
 
+  function eliminarCliente(idCliente) {
+  inicializarDatos();
+  const id = Number(idCliente);
+  const tienePedidos = obtenerPedidos().some((p) => p.idCliente === id);
+  if (tienePedidos) {
+    throw new Error("No se puede eliminar este cliente porque ya tiene pedidos registrados.");
+  }
+  const lista = leerJSON(CLAVES.clientes, []);
+  const filtrada = lista.filter((c) => c.idCliente !== id);
+  if (filtrada.length === lista.length) return false;
+  escribirJSON(CLAVES.clientes, filtrada);
+  return true;
+}
+
   // ------------------------------------------------------------------
   // 8. API PÚBLICA
   // ------------------------------------------------------------------
@@ -272,7 +286,7 @@
     guardarCliente, obtenerClientes, obtenerClientePorId,
     guardarProducto, obtenerProductos, obtenerProductoPorId,
     guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
-    guardarPartida, obtenerPartidasDePedido,
+    guardarPartida, obtenerPartidasDePedido, eliminarCliente,
   };
 
   if (typeof module !== "undefined" && module.exports) {
