@@ -130,39 +130,45 @@
   }
 
   // Resuelve cuando hay una sesión válida (la que ya estaba abierta o la que se acaba de iniciar).
-  async function exigirSesion() {
-    const cliente = global.clienteSupabase;
-    if (!cliente) throw new Error("No hay conexión con Supabase configurada.");
+ async function exigirSesion() {
+  const cliente = global.clienteSupabase;
+  if (!cliente) throw new Error("No hay conexión con Supabase configurada.");
 
-    let yaRecargando = false;
-    const recargar = function () {
-      if (yaRecargando) return;
-      yaRecargando = true;
-      global.location.reload();
-    };
+  let yaRecargando = false;
+  let habiaSesion = false;
+  const recargar = function () {
+    if (yaRecargando || !habiaSesion) return;
+    const ahora = Date.now();
+    const ultima = Number(sessionStorage.getItem("movika_ultima_recarga") || 0);
+    if (ahora - ultima < 5000) return;
+    sessionStorage.setItem("movika_ultima_recarga", String(ahora));
+    yaRecargando = true;
+    global.location.reload();
+  };
 
-    cliente.auth.onAuthStateChange(function (evento) {
-      if (evento === "SIGNED_OUT") recargar();
-    });
+  cliente.auth.onAuthStateChange(function (evento) {
+    if (evento === "SIGNED_IN") habiaSesion = true;
+    if (evento === "SIGNED_OUT" && habiaSesion) recargar();
+  });
 
-    // Si el servidor deja de aceptar la sesión, se cierra y se vuelve a pedir el inicio de sesión.
-    global.addEventListener("movika:sesion-expirada", async function () {
-      if (yaRecargando) return;
-      try {
-        await cliente.auth.signOut();
-      } finally {
-        recargar();
-      }
-    });
-
-    const actual = await cliente.auth.getSession();
-    let sesion = actual && actual.data && actual.data.session;
-    if (!sesion) {
-      sesion = await pedirInicioDeSesion(cliente);
+  global.addEventListener("movika:sesion-expirada", async function () {
+    if (yaRecargando || !habiaSesion) return;
+    try {
+      await cliente.auth.signOut();
+    } finally {
+      recargar();
     }
-    mostrarBarraDeSesion(cliente, sesion.user && sesion.user.email);
-    return sesion;
+  });
+
+  const actual = await cliente.auth.getSession();
+  let sesion = actual && actual.data && actual.data.session;
+  if (!sesion) {
+    sesion = await pedirInicioDeSesion(cliente);
   }
+  habiaSesion = true;
+  mostrarBarraDeSesion(cliente, sesion.user && sesion.user.email);
+  return sesion;
+}
 
   global.Acceso = { exigirSesion };
 })(typeof window !== "undefined" ? window : globalThis);
