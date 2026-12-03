@@ -1,4 +1,4 @@
-// logica.js - Capa de lógica (Tareas 2 a 8 + Fase 3: WhatsApp y Métricas)
+// logica.js - Capa de lógica (Tareas 2 a 8 + Fase 3: WhatsApp, Métricas y Borrado Seguro)
 (function (global) {
   "use strict";
 
@@ -88,6 +88,23 @@
       return { valida: false, mensaje: "El contacto de WhatsApp es obligatorio." };
     }
     return { valida: true, mensaje: "" };
+  }
+
+  function puedeEliminarCliente(idCliente, pedidos) {
+    const lista = Array.isArray(pedidos) ? pedidos : [];
+    const activos = lista.filter(
+      (p) => Number(p.idCliente) === Number(idCliente) && ESTADOS_EDITABLES.includes(p.estado)
+    );
+    if (activos.length > 0) {
+      return {
+        ok: false,
+        mensaje:
+          activos.length === 1
+            ? "No se puede eliminar: este cliente tiene 1 pedido pendiente o en proceso."
+            : "No se puede eliminar: este cliente tiene " + activos.length + " pedidos pendientes o en proceso.",
+      };
+    }
+    return { ok: true, mensaje: "" };
   }
 
   // ============================================================
@@ -427,6 +444,7 @@
     if (digitos.length === 10) return "52" + digitos;
     if (digitos.length === 12 && digitos.startsWith("52")) return digitos;
     if (digitos.length === 13 && digitos.startsWith("521")) return digitos;
+    if (digitos.length === 12 && digitos.startsWith("55")) return "52" + digitos.slice(2);
     return digitos.length >= 10 ? digitos : "";
   }
 
@@ -443,9 +461,14 @@
     };
 
     const lineasPiezas = listaPartidas.map((pa) => {
-      const prod = listaProductos.find((x) => Number(x.idProducto) === Number(pa.idProducto));
-      const nombre = prod ? prod.nombrePieza : pa.nombre || "Pieza #" + pa.idProducto;
-      const sub = pa.subtotal !== undefined ? Number(pa.subtotal) : redondear(Number(pa.cantidad) * Number(pa.precioUnitario));
+      const prod = pa.idProducto
+        ? listaProductos.find((x) => Number(x.idProducto) === Number(pa.idProducto))
+        : null;
+      const nombre = prod ? prod.nombrePieza : pa.nombre || "Pieza descontinuada";
+      const sub =
+        pa.subtotal !== undefined
+          ? Number(pa.subtotal)
+          : redondear(Number(pa.cantidad) * Number(pa.precioUnitario));
       const pers = String(pa.personalizacion ?? "").trim();
       return (
         "• " + pa.cantidad + "x " + nombre + " (" + pesos.format(sub) + ")" +
@@ -457,7 +480,7 @@
       "*MOVIKA ACCESORIOS*",
       "Comprobante de Pedido *#" + p.idPedido + "*",
       "",
-      "*Cliente:* " + (c.nombre || "Cliente #" + p.idCliente),
+      "*Cliente:* " + (c.nombre || "Cliente eliminado"),
       "*Estado:* " + (p.estado || "Pendiente"),
       "",
       "*Piezas:*",
@@ -518,12 +541,12 @@
     const mapaPiezas = new Map();
     listaPartidas.forEach((pa) => {
       if (!idsValidos.has(Number(pa.idPedido))) return;
-      const idProd = Number(pa.idProducto);
-      const prod = listaProductos.find((x) => Number(x.idProducto) === idProd);
+      const idProd = pa.idProducto ? Number(pa.idProducto) : 0;
+      const prod = idProd ? listaProductos.find((x) => Number(x.idProducto) === idProd) : null;
       if (!mapaPiezas.has(idProd)) {
         mapaPiezas.set(idProd, {
           idProducto: idProd,
-          nombre: prod ? prod.nombrePieza : "Pieza #" + idProd,
+          nombre: prod ? prod.nombrePieza : "Pieza descontinuada",
           tipo: prod ? prod.tipoAccesorio : "",
           unidades: 0,
           ingresos: 0,
@@ -568,6 +591,7 @@
     puedeModificarFecha,
     modificarFechaCompromiso,
     validarCliente,
+    puedeEliminarCliente,
     filtrarProductosPorTipo,
     validarProducto,
     TIPOS_ACCESORIO,

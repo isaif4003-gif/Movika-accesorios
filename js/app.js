@@ -260,10 +260,22 @@
       const btn = evento.target.closest("button[data-eliminar-cliente]");
       if (!btn) return;
       const id = Number(btn.getAttribute("data-eliminar-cliente"));
-      if (!window.confirm("¿Seguro que quieres eliminar este cliente?")) return;
 
       btn.disabled = true;
       try {
+        const pedidos = await window.Datos.obtenerPedidos();
+        const check = window.Logica.puedeEliminarCliente(id, pedidos);
+        if (!check.ok) {
+          btn.disabled = false;
+          if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), check.mensaje);
+          return;
+        }
+
+        if (!window.confirm("¿Seguro que quieres eliminar este cliente? Sus pedidos entregados se conservarán en el historial.")) {
+          btn.disabled = false;
+          return;
+        }
+
         await window.Datos.eliminarCliente(id);
         if (mi !== vistaActiva) return;
         mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente eliminado.");
@@ -494,7 +506,7 @@
       const btnEliminar = evento.target.closest("button[data-eliminar-producto]");
       if (btnEliminar) {
         const id = Number(btnEliminar.getAttribute("data-eliminar-producto"));
-        if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo?")) return;
+        if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo? Los pedidos anteriores conservarán sus montos.")) return;
 
         btnEliminar.disabled = true;
         try {
@@ -586,8 +598,10 @@
   function abrirComprobantePDF(pedido, cliente, partidas, productos) {
     const filas = partidas
       .map((pa) => {
-        const prod = productos.find((x) => Number(x.idProducto) === Number(pa.idProducto));
-        const nombre = prod ? prod.nombrePieza : pa.nombre || "Pieza #" + pa.idProducto;
+        const prod = pa.idProducto
+          ? productos.find((x) => Number(x.idProducto) === Number(pa.idProducto))
+          : null;
+        const nombre = prod ? prod.nombrePieza : pa.nombre || "Pieza descontinuada";
         const sub = pa.subtotal !== undefined ? Number(pa.subtotal) : pa.cantidad * pa.precioUnitario;
         return `
           <tr>
@@ -655,7 +669,7 @@
       </div>
     </div>
     <div class="grid-datos">
-      <div><span>Cliente</span><strong>${escapar(cliente ? cliente.nombre : "Cliente #" + pedido.idCliente)}</strong></div>
+      <div><span>Cliente</span><strong>${escapar(cliente ? cliente.nombre : "Cliente eliminado")}</strong></div>
       <div><span>WhatsApp</span><strong>${escapar(cliente ? cliente.contactoWhatsapp : "—")}</strong></div>
       <div><span>Punto de entrega</span><strong>${escapar(pedido.puntoEntrega)}</strong></div>
       <div><span>Fecha de compromiso</span><strong>${formatearFecha(pedido.fechaCompromiso)}</strong></div>
@@ -1022,8 +1036,9 @@
     }
 
     const nombreCliente = (id) => {
+      if (id === null || id === undefined || Number(id) === 0) return "Cliente eliminado";
       const c = clientes.find((x) => x.idCliente === Number(id));
-      return c ? c.nombre : "Cliente #" + id;
+      return c ? c.nombre : "Cliente eliminado";
     };
 
     contenedor.innerHTML = `
@@ -1201,8 +1216,9 @@
     try {
       pedido = await window.Datos.obtenerPedidoPorId(idPedido);
       if (pedido) {
+        const tieneCliente = pedido.idCliente !== null && pedido.idCliente !== undefined && Number(pedido.idCliente) !== 0;
         [cliente, partidas, productos] = await Promise.all([
-          window.Datos.obtenerClientePorId(pedido.idCliente),
+          tieneCliente ? window.Datos.obtenerClientePorId(pedido.idCliente) : Promise.resolve(null),
           window.Datos.obtenerPartidasDePedido(pedido.idPedido),
           window.Datos.obtenerProductos(),
         ]);
@@ -1247,7 +1263,7 @@
               }
             </span>
           </div>
-          <p>Cliente: ${escapar(cliente ? cliente.nombre : "Cliente #" + pedido.idCliente)}${
+          <p>Cliente: ${escapar(cliente ? cliente.nombre : "Cliente eliminado")}${
             cliente ? " · WhatsApp: " + escapar(cliente.contactoWhatsapp) : ""
           }</p>
           <p>Punto de entrega: ${escapar(pedido.puntoEntrega)}</p>
@@ -1264,11 +1280,13 @@
           <div class="carrito">
             ${partidas
               .map((pa) => {
-                const producto = productos.find((x) => x.idProducto === pa.idProducto);
+                const producto = pa.idProducto
+                  ? productos.find((x) => Number(x.idProducto) === Number(pa.idProducto))
+                  : null;
                 return `
                   <div class="linea">
                     <div class="info">
-                      <strong>${escapar(producto ? producto.nombrePieza : "Pieza #" + pa.idProducto)}</strong>
+                      <strong>${escapar(producto ? producto.nombrePieza : "Pieza descontinuada")}</strong>
                       <span>${pa.cantidad} × ${escapar(formatoPesos.format(pa.precioUnitario))} = ${escapar(formatoPesos.format(pa.subtotal))}</span>
                       ${pa.personalizacion ? "<span>Personalización: " + escapar(pa.personalizacion) + "</span>" : ""}
                     </div>
