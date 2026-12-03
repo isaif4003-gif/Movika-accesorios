@@ -7,6 +7,7 @@
     catalogo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>',
     pedido: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>',
     pedidos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+    metricas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
     alerta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
   };
 
@@ -15,6 +16,7 @@
     { clave: "catalogo", titulo: "Catálogo", codigo: "02", detalle: "Piezas, precios y materiales" },
     { clave: "pedido", titulo: "Nuevo pedido", codigo: "03", detalle: "Armar orden y entrega" },
     { clave: "pedidos", titulo: "Pedidos", codigo: "04", detalle: "Estados y fechas límite" },
+    { clave: "metricas", titulo: "Métricas", codigo: "05", detalle: "Ingresos y piezas top" },
   ];
 
   const vistas = {};
@@ -70,7 +72,6 @@
       targetY = (e.clientY / Math.max(alto, 1) - 0.5) * 1.6;
     });
 
-    // Partículas del anillo orbital
     const particulas = [];
     const totalAnillo = 150;
     for (let i = 0; i < totalAnillo; i++) {
@@ -87,7 +88,6 @@
       });
     }
 
-    // Polvo estelar alrededor
     for (let j = 0; j < 75; j++) {
       particulas.push({
         x: (Math.random() - 0.5) * 860,
@@ -98,11 +98,10 @@
       });
     }
 
-    // Vértices de un diamante / octaedro central en wireframe
     const verticesGema = [
-      { x: 0, y: -115, z: 0 },     // 0: cúspide superior
-      { x: 0, y: 125, z: 0 },      // 1: punta inferior
-      { x: 92, y: -18, z: 0 },     // 2..7: corona hexagonal
+      { x: 0, y: -115, z: 0 },
+      { x: 0, y: 125, z: 0 },
+      { x: 92, y: -18, z: 0 },
       { x: 46, y: -18, z: 80 },
       { x: -46, y: -18, z: 80 },
       { x: -92, y: -18, z: 0 },
@@ -144,7 +143,6 @@
         anguloY += 0.0036;
       }
 
-      // Centra la escultura en el área abierta (compensando la barra lateral en escritorio)
       const offsetSidebar = ancho > 920 ? 130 : 0;
       const centroX = ancho * 0.5 + offsetSidebar;
       const centroY = alto * 0.54;
@@ -156,7 +154,6 @@
       const cosX = Math.cos(rotX);
       const sinX = Math.sin(rotX);
 
-      // Halo sutil detrás de la gema
       const grad = ctx.createRadialGradient(centroX, centroY, 10, centroX, centroY, 240);
       grad.addColorStop(0, "rgba(0, 170, 233, 0.14)");
       grad.addColorStop(1, "rgba(0, 170, 233, 0)");
@@ -165,7 +162,6 @@
       ctx.arc(centroX, centroY, 240, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dibuja el diamante central (rotación inversa sutil)
       const gemaProy = verticesGema.map((v) =>
         proyectar(v, Math.cos(-rotY * 0.8), Math.sin(-rotY * 0.8), cosX, sinX, centroX, centroY)
       );
@@ -190,7 +186,6 @@
         ctx.fill();
       });
 
-      // Proyecta partículas orbitales
       const proyectadas = [];
       for (let i = 0; i < particulas.length; i++) {
         const p = particulas[i];
@@ -200,7 +195,6 @@
         }
       }
 
-      // Líneas de constelación
       ctx.lineWidth = 0.7;
       for (let i = 0; i < proyectadas.length; i += 2) {
         const a = proyectadas[i];
@@ -220,7 +214,6 @@
         }
       }
 
-      // Nodos de partículas
       for (let i = 0; i < proyectadas.length; i++) {
         const pt = proyectadas[i];
         const radio = Math.max(0.75, pt.size * pt.escala);
@@ -375,7 +368,7 @@
           <aside class="panel-lateral-derecho" aria-label="Módulos rápidos">
             <div class="dock-header">
               <span>ACCESO RÁPIDO</span>
-              <span class="dock-tag">04 MÓDULOS</span>
+              <span class="dock-tag">${String(secciones.length).padStart(2, "0")} MÓDULOS</span>
             </div>
             <div class="lista-accesos-dock">
               ${secciones
@@ -428,7 +421,6 @@
     if (vistas[clave]) {
       vistas[clave](contenido);
       animarElementos(contenido);
-      return;
     }
   }
 
@@ -436,7 +428,6 @@
     vistas[clave] = dibujar;
   }
 
-  // Botón Inicio + botones de sección en la barra lateral
   const itemsMenu = [{ clave: "inicio", titulo: "Inicio", codigo: "00" }].concat(secciones);
   itemsMenu.forEach(function (s) {
     const boton = document.createElement("button");
@@ -458,6 +449,8 @@
     tituloEl.addEventListener("click", mostrarInicio);
   }
 
-  global.UI = { mostrar, mostrarInicio, registrarVista };
-  mostrarInicio();
+  global.UI = { mostrar, mostrarInicio, registrarVista, cargarResumenInicio };
+  if (!global.Datos || !global.Datos.esNube) {
+    mostrarInicio();
+  }
 })(typeof window !== "undefined" ? window : globalThis);

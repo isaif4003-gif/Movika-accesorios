@@ -1,15 +1,6 @@
 /**
- * app.js — Pantallas de la interfaz: Clientes (Tarea 4 · RF1) y Catálogo (Tarea 5 · RF2)
+ * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas)
  * Informática III · Grupo 1301 · Equipo 2 · Modelo Cascada
- *
- * REGLA DE DISEÑO: aquí solo hay vistas y manejadores de eventos.
- *  - Las reglas (validar, filtrar) viven en logica.js → Logica.validarCliente, Logica.validarProducto...
- *  - El guardado y la lectura viven en datos.js      → Datos.guardarCliente, Datos.obtenerProductos...
- *
- * El menú y la navegación los maneja ui-pixel.js. Cada pantalla se registra con
- * UI.registrarVista(clave, funcionQueDibuja). Para agregar otra (pedidos...):
- *  1) escribe su función mostrarXxx(contenedor) en su propia sección de este archivo
- *  2) regístrala al final, en arrancar()
  */
 (function () {
   "use strict";
@@ -18,7 +9,6 @@
   // Utilidades de interfaz
   // ------------------------------------------------------------------
 
-  /** Escapa texto para insertarlo de forma segura dentro de HTML. */
   function escapar(texto) {
     return String(texto ?? "")
       .replace(/&/g, "&amp;")
@@ -28,13 +18,11 @@
       .replace(/'/g, "&#39;");
   }
 
-  /** "2026-12-12" → "12/12/2026" (sin pasar por Date, para evitar problemas de zona horaria). */
   function formatearFecha(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
     return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
   }
 
-  /** Muestra un solo mensaje a la vez (error o éxito) usando el atributo hidden. */
   function crearMensajero(cajaError, cajaExito) {
     return function (caja, texto) {
       cajaError.hidden = true;
@@ -46,14 +34,6 @@
     };
   }
 
-  // ------------------------------------------------------------------
-  // Carga de datos
-  // En modo nube (Supabase) las funciones de Datos son asíncronas; con datos.js (local) también
-  // funcionan con `await`. Por eso todas las pantallas las usan con await.
-  // ------------------------------------------------------------------
-
-  // Cada pantalla que carga datos toma un número. Si la persona cambia de pantalla mientras se
-  // espera la respuesta, la pantalla anterior ya no dibuja encima de la nueva.
   let vistaActiva = 0;
 
   function mensajeDeError(error) {
@@ -73,508 +53,627 @@
     contenedor.querySelector('[data-accion="reintentar"]').addEventListener("click", reintentar);
   }
 
-  // Evita guardar dos veces si se pulsa el botón varias veces mientras espera al servidor.
   function bloquearEnvio(form, bloqueado) {
     const boton = form.querySelector('button[type="submit"]');
     if (boton) boton.disabled = bloqueado;
   }
 
- // ==================================================================
-// PANTALLA: CLIENTES (Tarea 4 · RF1) + Buscador y Eliminación
-// ==================================================================
+  // ==================================================================
+  // PANTALLA: CLIENTES (Tarea 4 · RF1) + Buscador, WhatsApp y Eliminación
+  // ==================================================================
 
-function normalizarBusqueda(texto) {
-  return String(texto || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-async function mostrarClientes(contenedor) {
-  const mi = ++vistaActiva;
-  let terminoBusqueda = "";
-
-  contenedor.innerHTML = `
-  <section class="panel" aria-labelledby="cli-titulo">
-  <h2 id="cli-titulo">Registrar cliente</h2>
-  <form id="cli-form" class="formulario" novalidate>
-  <div class="grupo">
-  <label for="cli-nombre" class="etiqueta">Nombre <span class="obligatorio">*</span></label>
-  <input id="cli-nombre" name="nombre" type="text" autocomplete="off" class="campo">
-  </div>
-
-  <div class="grupo">
-  <label for="cli-whatsapp" class="etiqueta">WhatsApp <span class="obligatorio">*</span></label>
-  <input id="cli-whatsapp" name="contactoWhatsapp" type="tel" inputmode="tel"
-  autocomplete="off" placeholder="Ej. 5512345678" class="campo">
-  </div>
-
-  <div class="grupo fila-doble">
-  <div>
-  <label for="cli-metal" class="etiqueta">Metal preferido</label>
-  <input id="cli-metal" name="metalPreferido" type="text" autocomplete="off"
-  placeholder="Ej. Plata 925" class="campo">
-  </div>
-  <div>
-  <label for="cli-talla" class="etiqueta">Talla</label>
-  <input id="cli-talla" name="talla" type="text" autocomplete="off"
-  placeholder="Ej. 7" class="campo">
-  </div>
-  </div>
-
-  <div class="grupo">
-  <label for="cli-fecha" class="etiqueta">Fecha importante</label>
-  <input id="cli-fecha" name="fechaImportante" type="date" class="campo">
-  </div>
-
-  <div class="grupo">
-  <label for="cli-notas" class="etiqueta">Notas y preferencias</label>
-  <textarea id="cli-notas" name="notasPreferencias" rows="3" class="campo"></textarea>
-  </div>
-
-  <p id="cli-error" role="alert" hidden class="mensaje mensaje-error"></p>
-  <p id="cli-exito" role="status" hidden class="mensaje mensaje-exito"></p>
-
-  <div class="acciones">
-  <button type="submit" class="boton">Guardar cliente</button>
-  </div>
-  </form>
-  </section>
-
-  <section class="panel" aria-labelledby="cli-lista-titulo">
-  <div class="encabezado-lista">
-  <h2 id="cli-lista-titulo">Clientes registrados</h2>
-  <span id="cli-contador" class="contador"></span>
-  </div>
-  <div class="barra-busqueda">
-  <input id="cli-buscar" type="search" autocomplete="off"
-  placeholder="Buscar por nombre, WhatsApp, metal o talla..." class="campo">
-  </div>
-  <div id="cli-lista" class="lista"></div>
-  </section>`;
-
-  const form = contenedor.querySelector("#cli-form");
-  const mostrarMensaje = crearMensajero(
-    contenedor.querySelector("#cli-error"),
-    contenedor.querySelector("#cli-exito")
-  );
-
-  async function pintarLista() {
-    const lista = contenedor.querySelector("#cli-lista");
-    const contador = contenedor.querySelector("#cli-contador");
-    let todos;
-    try {
-      todos = (await window.Datos.obtenerClientes()).reverse();
-    } catch (error) {
-      if (mi !== vistaActiva) return;
-      contador.textContent = "";
-      lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cli-error-carga"></p>';
-      lista.querySelector("#cli-error-carga").textContent = mensajeDeError(error);
-      return;
-    }
-    if (mi !== vistaActiva) return;
-
-    const q = normalizarBusqueda(terminoBusqueda);
-    const clientes = q
-      ? todos.filter((c) => {
-          const bolsa = normalizarBusqueda(
-            [c.nombre, c.contactoWhatsapp, c.metalPreferido, c.talla, c.notasPreferencias].join(" ")
-          );
-          return bolsa.includes(q);
-        })
-      : todos;
-
-    if (q && todos.length > 0) {
-      contador.textContent = clientes.length + " de " + todos.length;
-    } else {
-      contador.textContent = clientes.length === 1 ? "1 cliente" : clientes.length + " clientes";
-    }
-
-    if (clientes.length === 0) {
-      lista.innerHTML =
-        '<p class="vacio">' +
-        (todos.length === 0
-          ? "Todavía no hay clientes registrados."
-          : "Ningún cliente coincide con tu búsqueda.") +
-        "</p>";
-      return;
-    }
-
-    lista.innerHTML = clientes
-      .map((c) => {
-        const datos = [
-          c.metalPreferido ? "Metal: " + escapar(c.metalPreferido) : "",
-          c.talla ? "Talla: " + escapar(c.talla) : "",
-          c.fechaImportante ? "Fecha importante: " + formatearFecha(c.fechaImportante) : "",
-        ].filter(Boolean);
-
-        return `
-        <article class="ficha">
-        <h3>${escapar(c.nombre)}</h3>
-        <p>WhatsApp: ${escapar(c.contactoWhatsapp)}</p>
-        ${
-          datos.length
-            ? '<p class="datos">' + datos.map((d) => '<span class="dato">' + d + "</span>").join("") + "</p>"
-            : ""
-        }
-        ${c.notasPreferencias ? "<p>" + escapar(c.notasPreferencias) + "</p>" : ""}
-        <div class="acciones">
-          <button type="button" class="boton boton-chico" data-eliminar-cliente="${c.idCliente}">Eliminar</button>
-        </div>
-        </article>`;
-      })
-      .join("");
+  function normalizarBusqueda(texto) {
+    return String(texto || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
   }
 
-  contenedor.querySelector("#cli-buscar").addEventListener("input", function (evento) {
-    terminoBusqueda = evento.target.value;
-    pintarLista();
-  });
+  async function mostrarClientes(contenedor) {
+    const mi = ++vistaActiva;
+    let terminoBusqueda = "";
 
-  form.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
+    contenedor.innerHTML = `
+    <section class="panel" aria-labelledby="cli-titulo">
+    <h2 id="cli-titulo">Registrar cliente</h2>
+    <form id="cli-form" class="formulario" novalidate>
+    <div class="grupo">
+    <label for="cli-nombre" class="etiqueta">Nombre <span class="obligatorio">*</span></label>
+    <input id="cli-nombre" name="nombre" type="text" autocomplete="off" class="campo">
+    </div>
 
-    const f = new FormData(form);
-    const cliente = {
-      nombre: String(f.get("nombre") || "").trim(),
-      contactoWhatsapp: String(f.get("contactoWhatsapp") || "").trim(),
-      metalPreferido: String(f.get("metalPreferido") || "").trim(),
-      talla: String(f.get("talla") || "").trim(),
-      fechaImportante: String(f.get("fechaImportante") || ""),
-      notasPreferencias: String(f.get("notasPreferencias") || "").trim(),
-    };
+    <div class="grupo">
+    <label for="cli-whatsapp" class="etiqueta">WhatsApp <span class="obligatorio">*</span></label>
+    <input id="cli-whatsapp" name="contactoWhatsapp" type="tel" inputmode="tel"
+    autocomplete="off" placeholder="Ej. 5512345678" class="campo">
+    </div>
 
-    const resultado = window.Logica.validarCliente(cliente);
-    if (!resultado.valida) {
-      mostrarMensaje(contenedor.querySelector("#cli-error"), resultado.mensaje);
-      const campoConError = cliente.nombre === "" ? "#cli-nombre" : "#cli-whatsapp";
-      contenedor.querySelector(campoConError).focus();
-      return;
-    }
+    <div class="grupo fila-doble">
+    <div>
+    <label for="cli-metal" class="etiqueta">Metal preferido</label>
+    <input id="cli-metal" name="metalPreferido" type="text" autocomplete="off"
+    placeholder="Ej. Plata 925" class="campo">
+    </div>
+    <div>
+    <label for="cli-talla" class="etiqueta">Talla</label>
+    <input id="cli-talla" name="talla" type="text" autocomplete="off"
+    placeholder="Ej. 7" class="campo">
+    </div>
+    </div>
 
-    bloquearEnvio(form, true);
-    try {
-      await window.Datos.guardarCliente(cliente);
-    } catch (error) {
-      bloquearEnvio(form, false);
-      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
-      return;
-    }
-    bloquearEnvio(form, false);
-    if (mi !== vistaActiva) return;
-    form.reset();
-    mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
-    await pintarLista();
-    if (mi !== vistaActiva) return;
-    contenedor.querySelector("#cli-nombre").focus();
-  });
+    <div class="grupo">
+    <label for="cli-fecha" class="etiqueta">Fecha importante</label>
+    <input id="cli-fecha" name="fechaImportante" type="date" class="campo">
+    </div>
 
-  contenedor.querySelector("#cli-lista").addEventListener("click", async function (evento) {
-    const btn = evento.target.closest("button[data-eliminar-cliente]");
-    if (!btn) return;
-    const id = Number(btn.getAttribute("data-eliminar-cliente"));
-    if (!window.confirm("¿Seguro que quieres eliminar este cliente?")) return;
+    <div class="grupo">
+    <label for="cli-notas" class="etiqueta">Notas y preferencias</label>
+    <textarea id="cli-notas" name="notasPreferencias" rows="3" class="campo"></textarea>
+    </div>
 
-    btn.disabled = true;
-    try {
-      await window.Datos.eliminarCliente(id);
-      if (mi !== vistaActiva) return;
-      mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente eliminado.");
-      await pintarLista();
-    } catch (error) {
-      btn.disabled = false;
-      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
-    }
-  });
+    <p id="cli-error" role="alert" hidden class="mensaje mensaje-error"></p>
+    <p id="cli-exito" role="status" hidden class="mensaje mensaje-exito"></p>
 
-  pintarLista();
-}
+    <div class="acciones">
+    <button type="submit" class="boton">Guardar cliente</button>
+    </div>
+    </form>
+    </section>
 
-// ==================================================================
-// PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2) + Edición, Borrado y Buscador
-// ==================================================================
+    <section class="panel" aria-labelledby="cli-lista-titulo">
+    <div class="encabezado-lista">
+    <h2 id="cli-lista-titulo">Clientes registrados</h2>
+    <span id="cli-contador" class="contador"></span>
+    </div>
+    <div class="barra-busqueda">
+    <input id="cli-buscar" type="search" autocomplete="off"
+    placeholder="Buscar por nombre, WhatsApp, metal o talla..." class="campo">
+    </div>
+    <div id="cli-lista" class="lista"></div>
+    </section>`;
 
-const ETIQUETA_FILTRO = { Anillo: "Anillos", Aretes: "Aretes", Collar: "Collares", Pulsera: "Pulseras" };
-
-const formatoPesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
-
-async function mostrarCatalogo(contenedor) {
-  const mi = ++vistaActiva;
-  const tipos = window.Logica.TIPOS_ACCESORIO;
-  let filtroActual = "";
-  let terminoBusqueda = "";
-  let editandoId = null;
-
-  contenedor.innerHTML = `
-  <section class="panel" aria-labelledby="cat-titulo">
-  <h2 id="cat-titulo">Registrar pieza</h2>
-  <form id="cat-form" class="formulario" novalidate>
-  <div class="grupo">
-  <label for="cat-nombre" class="etiqueta">Nombre de la pieza <span class="obligatorio">*</span></label>
-  <input id="cat-nombre" name="nombrePieza" type="text" autocomplete="off"
-  placeholder="Ej. Anillo luna" class="campo">
-  </div>
-
-  <div class="grupo fila-doble">
-  <div>
-  <label for="cat-tipo" class="etiqueta">Tipo <span class="obligatorio">*</span></label>
-  <select id="cat-tipo" name="tipoAccesorio" class="campo">
-  <option value="">Selecciona</option>
-  ${tipos.map((t) => '<option value="' + escapar(t) + '">' + escapar(t) + "</option>").join("")}
-  </select>
-  </div>
-  <div>
-  <label for="cat-precio" class="etiqueta">Precio (MXN) <span class="obligatorio">*</span></label>
-  <input id="cat-precio" name="precio" type="number" min="0" step="0.01" inputmode="decimal"
-  placeholder="Ej. 350" class="campo">
-  </div>
-  </div>
-
-  <div class="grupo">
-  <label for="cat-descripcion" class="etiqueta">Descripción</label>
-  <textarea id="cat-descripcion" name="descripcion" rows="3" class="campo"></textarea>
-  </div>
-
-  <div class="grupo">
-  <label for="cat-material" class="etiqueta">Material personalizable</label>
-  <input id="cat-material" name="materialPersonalizable" type="text" autocomplete="off"
-  placeholder="Ej. Plata 925" class="campo">
-  </div>
-
-  <p id="cat-error" role="alert" hidden class="mensaje mensaje-error"></p>
-  <p id="cat-exito" role="status" hidden class="mensaje mensaje-exito"></p>
-
-  <div class="acciones">
-  <button type="button" id="cat-cancelar-edicion" class="boton boton-chico" hidden>Cancelar edición</button>
-  <button type="submit" id="cat-btn-guardar" class="boton">Guardar pieza</button>
-  </div>
-  </form>
-  </section>
-
-  <section class="panel" aria-labelledby="cat-lista-titulo">
-  <div class="encabezado-lista">
-  <h2 id="cat-lista-titulo">Piezas del catálogo</h2>
-  <span id="cat-contador" class="contador"></span>
-  </div>
-  <div class="barra-busqueda">
-  <input id="cat-buscar" type="search" autocomplete="off"
-  placeholder="Buscar pieza por nombre, descripción o material..." class="campo">
-  </div>
-  <div id="cat-filtros" class="filtros" role="group" aria-label="Filtrar por tipo"></div>
-  <div id="cat-lista" class="lista dos-columnas"></div>
-  </section>`;
-
-  const form = contenedor.querySelector("#cat-form");
-  const mostrarMensaje = crearMensajero(
-    contenedor.querySelector("#cat-error"),
-    contenedor.querySelector("#cat-exito")
-  );
-
-  function salirModoEdicion() {
-    editandoId = null;
-    form.reset();
-    contenedor.querySelector("#cat-titulo").textContent = "Registrar pieza";
-    contenedor.querySelector("#cat-btn-guardar").textContent = "Guardar pieza";
-    contenedor.querySelector("#cat-cancelar-edicion").hidden = true;
-  }
-
-  function pintarFiltros() {
-    const opciones = [{ valor: "", etiqueta: "Todos" }].concat(
-      tipos.map((t) => ({ valor: t, etiqueta: ETIQUETA_FILTRO[t] || t }))
+    const form = contenedor.querySelector("#cli-form");
+    const mostrarMensaje = crearMensajero(
+      contenedor.querySelector("#cli-error"),
+      contenedor.querySelector("#cli-exito")
     );
-    contenedor.querySelector("#cat-filtros").innerHTML = opciones
-      .map(
-        (o) =>
-          '<button type="button" class="boton boton-chico" data-tipo="' + escapar(o.valor) + '"' +
-          ' aria-pressed="' + (o.valor === filtroActual) + '">' + escapar(o.etiqueta) + "</button>"
-      )
-      .join("");
-  }
 
-  async function pintarLista() {
-    const lista = contenedor.querySelector("#cat-lista");
-    const contador = contenedor.querySelector("#cat-contador");
-    let todos;
-    try {
-      todos = await window.Datos.obtenerProductos();
-    } catch (error) {
+    async function pintarLista() {
+      const lista = contenedor.querySelector("#cli-lista");
+      const contador = contenedor.querySelector("#cli-contador");
+      let todos;
+      try {
+        todos = (await window.Datos.obtenerClientes()).reverse();
+      } catch (error) {
+        if (mi !== vistaActiva) return;
+        contador.textContent = "";
+        lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cli-error-carga"></p>';
+        lista.querySelector("#cli-error-carga").textContent = mensajeDeError(error);
+        return;
+      }
       if (mi !== vistaActiva) return;
-      contador.textContent = "";
-      lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cat-error-carga"></p>';
-      lista.querySelector("#cat-error-carga").textContent = mensajeDeError(error);
-      return;
-    }
-    if (mi !== vistaActiva) return;
 
-    const porTipo =
-      filtroActual === "" ? todos : window.Logica.filtrarProductosPorTipo(todos, filtroActual);
-
-    const q = normalizarBusqueda(terminoBusqueda);
-    const productos = (
-      q
-        ? porTipo.filter((pr) => {
+      const q = normalizarBusqueda(terminoBusqueda);
+      const clientes = q
+        ? todos.filter((c) => {
             const bolsa = normalizarBusqueda(
-              [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
+              [c.nombre, c.contactoWhatsapp, c.metalPreferido, c.talla, c.notasPreferencias].join(" ")
             );
             return bolsa.includes(q);
           })
-        : porTipo
-    )
-      .slice()
-      .reverse();
+        : todos;
 
-    if ((q || filtroActual !== "") && todos.length > 0) {
-      contador.textContent = productos.length + " de " + todos.length;
-    } else {
-      contador.textContent = productos.length === 1 ? "1 pieza" : productos.length + " piezas";
+      if (q && todos.length > 0) {
+        contador.textContent = clientes.length + " de " + todos.length;
+      } else {
+        contador.textContent = clientes.length === 1 ? "1 cliente" : clientes.length + " clientes";
+      }
+
+      if (clientes.length === 0) {
+        lista.innerHTML =
+          '<p class="vacio">' +
+          (todos.length === 0
+            ? "Todavía no hay clientes registrados."
+            : "Ningún cliente coincide con tu búsqueda.") +
+          "</p>";
+        return;
+      }
+
+      lista.innerHTML = clientes
+        .map((c) => {
+          const datos = [
+            c.metalPreferido ? "Metal: " + escapar(c.metalPreferido) : "",
+            c.talla ? "Talla: " + escapar(c.talla) : "",
+            c.fechaImportante ? "Fecha importante: " + formatearFecha(c.fechaImportante) : "",
+          ].filter(Boolean);
+
+          const telWa = window.Logica.normalizarTelefonoMx(c.contactoWhatsapp);
+
+          return `
+          <article class="ficha">
+          <h3>${escapar(c.nombre)}</h3>
+          <p>WhatsApp: ${escapar(c.contactoWhatsapp)}</p>
+          ${
+            datos.length
+              ? '<p class="datos">' + datos.map((d) => '<span class="dato">' + d + "</span>").join("") + "</p>"
+              : ""
+          }
+          ${c.notasPreferencias ? "<p>" + escapar(c.notasPreferencias) + "</p>" : ""}
+          <div class="acciones">
+            ${
+              telWa
+                ? '<a class="boton boton-chico" href="https://wa.me/' + telWa + '" target="_blank" rel="noopener">WhatsApp</a>'
+                : ""
+            }
+            <button type="button" class="boton boton-chico" data-eliminar-cliente="${c.idCliente}">Eliminar</button>
+          </div>
+          </article>`;
+        })
+        .join("");
     }
 
-    if (productos.length === 0) {
-      lista.innerHTML =
-        '<p class="vacio">' +
-        (todos.length === 0
-          ? "El catálogo está vacío. Registra la primera pieza."
-          : "No hay piezas que coincidan con el filtro o búsqueda.") +
-        "</p>";
-      return;
-    }
+    contenedor.querySelector("#cli-buscar").addEventListener("input", function (evento) {
+      terminoBusqueda = evento.target.value;
+      pintarLista();
+    });
 
-    lista.innerHTML = productos
-      .map(
-        (pr) => `
-        <article class="ficha">
-        <h3>${escapar(pr.nombrePieza)}</h3>
-        <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
-        <p class="datos"><span class="dato">${escapar(pr.tipoAccesorio)}</span></p>
-        ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
-        ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
-        <div class="acciones">
-          <button type="button" class="boton boton-chico" data-editar-producto="${pr.idProducto}">Editar</button>
-          <button type="button" class="boton boton-chico" data-eliminar-producto="${pr.idProducto}">Eliminar</button>
-        </div>
-        </article>`
-      )
-      .join("");
-  }
+    form.addEventListener("submit", async function (evento) {
+      evento.preventDefault();
 
-  contenedor.querySelector("#cat-buscar").addEventListener("input", function (evento) {
-    terminoBusqueda = evento.target.value;
-    pintarLista();
-  });
+      const f = new FormData(form);
+      const cliente = {
+        nombre: String(f.get("nombre") || "").trim(),
+        contactoWhatsapp: String(f.get("contactoWhatsapp") || "").trim(),
+        metalPreferido: String(f.get("metalPreferido") || "").trim(),
+        talla: String(f.get("talla") || "").trim(),
+        fechaImportante: String(f.get("fechaImportante") || ""),
+        notasPreferencias: String(f.get("notasPreferencias") || "").trim(),
+      };
 
-  contenedor.querySelector("#cat-filtros").addEventListener("click", function (evento) {
-    const boton = evento.target.closest("button[data-tipo]");
-    if (!boton) return;
-    filtroActual = boton.getAttribute("data-tipo");
-    pintarFiltros();
-    pintarLista();
-  });
+      const resultado = window.Logica.validarCliente(cliente);
+      if (!resultado.valida) {
+        mostrarMensaje(contenedor.querySelector("#cli-error"), resultado.mensaje);
+        const campoConError = cliente.nombre === "" ? "#cli-nombre" : "#cli-whatsapp";
+        contenedor.querySelector(campoConError).focus();
+        return;
+      }
 
-  contenedor.querySelector("#cat-cancelar-edicion").addEventListener("click", function () {
-    salirModoEdicion();
-    mostrarMensaje(null, "");
-  });
-
-  contenedor.querySelector("#cat-lista").addEventListener("click", async function (evento) {
-    const btnEditar = evento.target.closest("button[data-editar-producto]");
-    if (btnEditar) {
-      const id = Number(btnEditar.getAttribute("data-editar-producto"));
-      const pieza = await window.Datos.obtenerProductoPorId(id);
-      if (!pieza || mi !== vistaActiva) return;
-
-      editandoId = id;
-      form.querySelector("#cat-nombre").value = pieza.nombrePieza;
-      form.querySelector("#cat-tipo").value = pieza.tipoAccesorio;
-      form.querySelector("#cat-precio").value = pieza.precio;
-      form.querySelector("#cat-descripcion").value = pieza.descripcion || "";
-      form.querySelector("#cat-material").value = pieza.materialPersonalizable || "";
-
-      contenedor.querySelector("#cat-titulo").textContent = "Editar pieza #" + id;
-      contenedor.querySelector("#cat-btn-guardar").textContent = "Actualizar pieza";
-      contenedor.querySelector("#cat-cancelar-edicion").hidden = false;
-      mostrarMensaje(null, "");
-      form.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      form.querySelector("#cat-nombre").focus();
-      return;
-    }
-
-    const btnEliminar = evento.target.closest("button[data-eliminar-producto]");
-    if (btnEliminar) {
-      const id = Number(btnEliminar.getAttribute("data-eliminar-producto"));
-      if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo?")) return;
-
-      btnEliminar.disabled = true;
+      bloquearEnvio(form, true);
       try {
-        await window.Datos.eliminarProducto(id);
+        await window.Datos.guardarCliente(cliente);
+      } catch (error) {
+        bloquearEnvio(form, false);
+        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
+        return;
+      }
+      bloquearEnvio(form, false);
+      if (mi !== vistaActiva) return;
+      form.reset();
+      mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
+      await pintarLista();
+      if (mi !== vistaActiva) return;
+      contenedor.querySelector("#cli-nombre").focus();
+    });
+
+    contenedor.querySelector("#cli-lista").addEventListener("click", async function (evento) {
+      const btn = evento.target.closest("button[data-eliminar-cliente]");
+      if (!btn) return;
+      const id = Number(btn.getAttribute("data-eliminar-cliente"));
+      if (!window.confirm("¿Seguro que quieres eliminar este cliente?")) return;
+
+      btn.disabled = true;
+      try {
+        await window.Datos.eliminarCliente(id);
         if (mi !== vistaActiva) return;
-        if (editandoId === id) salirModoEdicion();
-        mostrarMensaje(contenedor.querySelector("#cat-exito"), "Pieza eliminada del catálogo.");
+        mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente eliminado.");
         await pintarLista();
       } catch (error) {
-        btnEliminar.disabled = false;
-        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+        btn.disabled = false;
+        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
       }
-    }
-  });
+    });
 
-  form.addEventListener("submit", async function (evento) {
-    evento.preventDefault();
+    pintarLista();
+  }
 
-    const f = new FormData(form);
-    const producto = {
-      nombrePieza: String(f.get("nombrePieza") || "").trim(),
-      tipoAccesorio: String(f.get("tipoAccesorio") || ""),
-      precio: String(f.get("precio") || "").trim(),
-      descripcion: String(f.get("descripcion") || "").trim(),
-      materialPersonalizable: String(f.get("materialPersonalizable") || "").trim(),
-    };
+  // ==================================================================
+  // PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2)
+  // ==================================================================
 
-    const resultado = window.Logica.validarProducto(producto);
-    if (!resultado.valida) {
-      mostrarMensaje(contenedor.querySelector("#cat-error"), resultado.mensaje);
-      let campo = "#cat-precio";
-      if (producto.nombrePieza === "") campo = "#cat-nombre";
-      else if (!tipos.includes(producto.tipoAccesorio)) campo = "#cat-tipo";
-      contenedor.querySelector(campo).focus();
-      return;
-    }
+  const ETIQUETA_FILTRO = { Anillo: "Anillos", Aretes: "Aretes", Collar: "Collares", Pulsera: "Pulseras" };
 
-    const eraEdicion = editandoId !== null;
-    bloquearEnvio(form, true);
-    try {
-      if (eraEdicion) {
-        await window.Datos.actualizarProducto({
-          ...producto,
-          idProducto: editandoId,
-          precio: Number(producto.precio),
-        });
-      } else {
-        await window.Datos.guardarProducto({ ...producto, precio: Number(producto.precio) });
-      }
-    } catch (error) {
-      bloquearEnvio(form, false);
-      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
-      return;
-    }
-    bloquearEnvio(form, false);
-    if (mi !== vistaActiva) return;
+  const formatoPesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 
-    salirModoEdicion();
-    if (filtroActual !== "" && filtroActual !== producto.tipoAccesorio) filtroActual = "";
-    mostrarMensaje(
-      contenedor.querySelector("#cat-exito"),
-      (eraEdicion ? "Pieza actualizada: " : "Pieza guardada: ") + producto.nombrePieza + "."
+  async function mostrarCatalogo(contenedor) {
+    const mi = ++vistaActiva;
+    const tipos = window.Logica.TIPOS_ACCESORIO;
+    let filtroActual = "";
+    let terminoBusqueda = "";
+    let editandoId = null;
+
+    contenedor.innerHTML = `
+    <section class="panel" aria-labelledby="cat-titulo">
+    <h2 id="cat-titulo">Registrar pieza</h2>
+    <form id="cat-form" class="formulario" novalidate>
+    <div class="grupo">
+    <label for="cat-nombre" class="etiqueta">Nombre de la pieza <span class="obligatorio">*</span></label>
+    <input id="cat-nombre" name="nombrePieza" type="text" autocomplete="off"
+    placeholder="Ej. Anillo luna" class="campo">
+    </div>
+
+    <div class="grupo fila-doble">
+    <div>
+    <label for="cat-tipo" class="etiqueta">Tipo <span class="obligatorio">*</span></label>
+    <select id="cat-tipo" name="tipoAccesorio" class="campo">
+    <option value="">Selecciona</option>
+    ${tipos.map((t) => '<option value="' + escapar(t) + '">' + escapar(t) + "</option>").join("")}
+    </select>
+    </div>
+    <div>
+    <label for="cat-precio" class="etiqueta">Precio (MXN) <span class="obligatorio">*</span></label>
+    <input id="cat-precio" name="precio" type="number" min="0" step="0.01" inputmode="decimal"
+    placeholder="Ej. 350" class="campo">
+    </div>
+    </div>
+
+    <div class="grupo">
+    <label for="cat-descripcion" class="etiqueta">Descripción</label>
+    <textarea id="cat-descripcion" name="descripcion" rows="3" class="campo"></textarea>
+    </div>
+
+    <div class="grupo">
+    <label for="cat-material" class="etiqueta">Material personalizable</label>
+    <input id="cat-material" name="materialPersonalizable" type="text" autocomplete="off"
+    placeholder="Ej. Plata 925" class="campo">
+    </div>
+
+    <p id="cat-error" role="alert" hidden class="mensaje mensaje-error"></p>
+    <p id="cat-exito" role="status" hidden class="mensaje mensaje-exito"></p>
+
+    <div class="acciones">
+    <button type="button" id="cat-cancelar-edicion" class="boton boton-chico" hidden>Cancelar edición</button>
+    <button type="submit" id="cat-btn-guardar" class="boton">Guardar pieza</button>
+    </div>
+    </form>
+    </section>
+
+    <section class="panel" aria-labelledby="cat-lista-titulo">
+    <div class="encabezado-lista">
+    <h2 id="cat-lista-titulo">Piezas del catálogo</h2>
+    <span id="cat-contador" class="contador"></span>
+    </div>
+    <div class="barra-busqueda">
+    <input id="cat-buscar" type="search" autocomplete="off"
+    placeholder="Buscar pieza por nombre, descripción o material..." class="campo">
+    </div>
+    <div id="cat-filtros" class="filtros" role="group" aria-label="Filtrar por tipo"></div>
+    <div id="cat-lista" class="lista dos-columnas"></div>
+    </section>`;
+
+    const form = contenedor.querySelector("#cat-form");
+    const mostrarMensaje = crearMensajero(
+      contenedor.querySelector("#cat-error"),
+      contenedor.querySelector("#cat-exito")
     );
-    pintarFiltros();
-    await pintarLista();
-    if (mi !== vistaActiva) return;
-    contenedor.querySelector("#cat-nombre").focus();
-  });
 
-  pintarFiltros();
-  pintarLista();
-}
+    function salirModoEdicion() {
+      editandoId = null;
+      form.reset();
+      contenedor.querySelector("#cat-titulo").textContent = "Registrar pieza";
+      contenedor.querySelector("#cat-btn-guardar").textContent = "Guardar pieza";
+      contenedor.querySelector("#cat-cancelar-edicion").hidden = true;
+    }
+
+    function pintarFiltros() {
+      const opciones = [{ valor: "", etiqueta: "Todos" }].concat(
+        tipos.map((t) => ({ valor: t, etiqueta: ETIQUETA_FILTRO[t] || t }))
+      );
+      contenedor.querySelector("#cat-filtros").innerHTML = opciones
+        .map(
+          (o) =>
+            '<button type="button" class="boton boton-chico" data-tipo="' + escapar(o.valor) + '"' +
+            ' aria-pressed="' + (o.valor === filtroActual) + '">' + escapar(o.etiqueta) + "</button>"
+        )
+        .join("");
+    }
+
+    async function pintarLista() {
+      const lista = contenedor.querySelector("#cat-lista");
+      const contador = contenedor.querySelector("#cat-contador");
+      let todos;
+      try {
+        todos = await window.Datos.obtenerProductos();
+      } catch (error) {
+        if (mi !== vistaActiva) return;
+        contador.textContent = "";
+        lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cat-error-carga"></p>';
+        lista.querySelector("#cat-error-carga").textContent = mensajeDeError(error);
+        return;
+      }
+      if (mi !== vistaActiva) return;
+
+      const porTipo =
+        filtroActual === "" ? todos : window.Logica.filtrarProductosPorTipo(todos, filtroActual);
+
+      const q = normalizarBusqueda(terminoBusqueda);
+      const productos = (
+        q
+          ? porTipo.filter((pr) => {
+              const bolsa = normalizarBusqueda(
+                [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
+              );
+              return bolsa.includes(q);
+            })
+          : porTipo
+      )
+        .slice()
+        .reverse();
+
+      if ((q || filtroActual !== "") && todos.length > 0) {
+        contador.textContent = productos.length + " de " + todos.length;
+      } else {
+        contador.textContent = productos.length === 1 ? "1 pieza" : productos.length + " piezas";
+      }
+
+      if (productos.length === 0) {
+        lista.innerHTML =
+          '<p class="vacio">' +
+          (todos.length === 0
+            ? "El catálogo está vacío. Registra la primera pieza."
+            : "No hay piezas que coincidan con el filtro o búsqueda.") +
+          "</p>";
+        return;
+      }
+
+      lista.innerHTML = productos
+        .map(
+          (pr) => `
+          <article class="ficha">
+          <h3>${escapar(pr.nombrePieza)}</h3>
+          <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
+          <p class="datos"><span class="dato">${escapar(pr.tipoAccesorio)}</span></p>
+          ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
+          ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
+          <div class="acciones">
+            <button type="button" class="boton boton-chico" data-editar-producto="${pr.idProducto}">Editar</button>
+            <button type="button" class="boton boton-chico" data-eliminar-producto="${pr.idProducto}">Eliminar</button>
+          </div>
+          </article>`
+        )
+        .join("");
+    }
+
+    contenedor.querySelector("#cat-buscar").addEventListener("input", function (evento) {
+      terminoBusqueda = evento.target.value;
+      pintarLista();
+    });
+
+    contenedor.querySelector("#cat-filtros").addEventListener("click", function (evento) {
+      const boton = evento.target.closest("button[data-tipo]");
+      if (!boton) return;
+      filtroActual = boton.getAttribute("data-tipo");
+      pintarFiltros();
+      pintarLista();
+    });
+
+    contenedor.querySelector("#cat-cancelar-edicion").addEventListener("click", function () {
+      salirModoEdicion();
+      mostrarMensaje(null, "");
+    });
+
+    contenedor.querySelector("#cat-lista").addEventListener("click", async function (evento) {
+      const btnEditar = evento.target.closest("button[data-editar-producto]");
+      if (btnEditar) {
+        const id = Number(btnEditar.getAttribute("data-editar-producto"));
+        let pieza;
+        try {
+          pieza = await window.Datos.obtenerProductoPorId(id);
+        } catch (error) {
+          if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+          return;
+        }
+        if (!pieza || mi !== vistaActiva) return;
+
+        editandoId = id;
+        form.querySelector("#cat-nombre").value = pieza.nombrePieza;
+        form.querySelector("#cat-tipo").value = pieza.tipoAccesorio;
+        form.querySelector("#cat-precio").value = pieza.precio;
+        form.querySelector("#cat-descripcion").value = pieza.descripcion || "";
+        form.querySelector("#cat-material").value = pieza.materialPersonalizable || "";
+
+        contenedor.querySelector("#cat-titulo").textContent = "Editar pieza #" + id;
+        contenedor.querySelector("#cat-btn-guardar").textContent = "Actualizar pieza";
+        contenedor.querySelector("#cat-cancelar-edicion").hidden = false;
+        mostrarMensaje(null, "");
+        form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        form.querySelector("#cat-nombre").focus();
+        return;
+      }
+
+      const btnEliminar = evento.target.closest("button[data-eliminar-producto]");
+      if (btnEliminar) {
+        const id = Number(btnEliminar.getAttribute("data-eliminar-producto"));
+        if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo?")) return;
+
+        btnEliminar.disabled = true;
+        try {
+          await window.Datos.eliminarProducto(id);
+          if (mi !== vistaActiva) return;
+          if (editandoId === id) salirModoEdicion();
+          mostrarMensaje(contenedor.querySelector("#cat-exito"), "Pieza eliminada del catálogo.");
+          await pintarLista();
+        } catch (error) {
+          btnEliminar.disabled = false;
+          if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+        }
+      }
+    });
+
+    form.addEventListener("submit", async function (evento) {
+      evento.preventDefault();
+
+      const f = new FormData(form);
+      const producto = {
+        nombrePieza: String(f.get("nombrePieza") || "").trim(),
+        tipoAccesorio: String(f.get("tipoAccesorio") || ""),
+        precio: String(f.get("precio") || "").trim(),
+        descripcion: String(f.get("descripcion") || "").trim(),
+        materialPersonalizable: String(f.get("materialPersonalizable") || "").trim(),
+      };
+
+      const resultado = window.Logica.validarProducto(producto);
+      if (!resultado.valida) {
+        mostrarMensaje(contenedor.querySelector("#cat-error"), resultado.mensaje);
+        let campo = "#cat-precio";
+        if (producto.nombrePieza === "") campo = "#cat-nombre";
+        else if (!tipos.includes(producto.tipoAccesorio)) campo = "#cat-tipo";
+        contenedor.querySelector(campo).focus();
+        return;
+      }
+
+      const eraEdicion = editandoId !== null;
+      bloquearEnvio(form, true);
+      try {
+        if (eraEdicion) {
+          await window.Datos.actualizarProducto({
+            ...producto,
+            idProducto: editandoId,
+            precio: Number(producto.precio),
+          });
+        } else {
+          await window.Datos.guardarProducto({ ...producto, precio: Number(producto.precio) });
+        }
+      } catch (error) {
+        bloquearEnvio(form, false);
+        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+        return;
+      }
+      bloquearEnvio(form, false);
+      if (mi !== vistaActiva) return;
+
+      salirModoEdicion();
+      if (filtroActual !== "" && filtroActual !== producto.tipoAccesorio) filtroActual = "";
+      mostrarMensaje(
+        contenedor.querySelector("#cat-exito"),
+        (eraEdicion ? "Pieza actualizada: " : "Pieza guardada: ") + producto.nombrePieza + "."
+      );
+      pintarFiltros();
+      await pintarLista();
+      if (mi !== vistaActiva) return;
+      contenedor.querySelector("#cat-nombre").focus();
+    });
+
+    pintarFiltros();
+    pintarLista();
+  }
+
+  // ==================================================================
+  // UTILIDADES FASE 3: WhatsApp y Nota de Remisión PDF
+  // ==================================================================
+
+  function abrirWhatsAppPedido(pedido, cliente, partidas, productos, alFallo) {
+    const telefono = window.Logica.normalizarTelefonoMx(cliente && cliente.contactoWhatsapp);
+    if (!telefono) {
+      if (alFallo) alFallo("El cliente no tiene un número de WhatsApp válido (mínimo 10 dígitos).");
+      return;
+    }
+    const texto = window.Logica.generarTextoTicketWhatsApp(pedido, cliente, partidas, productos);
+    const url = "https://wa.me/" + telefono + "?text=" + encodeURIComponent(texto);
+    window.open(url, "_blank", "noopener");
+  }
+
+  function abrirComprobantePDF(pedido, cliente, partidas, productos) {
+    const filas = partidas
+      .map((pa) => {
+        const prod = productos.find((x) => Number(x.idProducto) === Number(pa.idProducto));
+        const nombre = prod ? prod.nombrePieza : pa.nombre || "Pieza #" + pa.idProducto;
+        const sub = pa.subtotal !== undefined ? Number(pa.subtotal) : pa.cantidad * pa.precioUnitario;
+        return `
+          <tr>
+            <td>
+              <strong>${escapar(nombre)}</strong>
+              ${pa.personalizacion ? '<div class="pers">Personalización: ' + escapar(pa.personalizacion) + "</div>" : ""}
+            </td>
+            <td class="num">${pa.cantidad}</td>
+            <td class="num">${escapar(formatoPesos.format(pa.precioUnitario))}</td>
+            <td class="num">${escapar(formatoPesos.format(sub))}</td>
+          </tr>`;
+      })
+      .join("");
+
+    const win = window.open("", "_blank");
+    if (!win) {
+      window.alert("Tu navegador bloqueó la ventana emergente. Permite ventanas emergentes para generar el PDF.");
+      return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Nota Pedido #${pedido.idPedido} - Movika Accesorios</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; color: #111827; margin: 0; padding: 28px; background: #f3f4f6; }
+    .hoja { max-width: 680px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    .barra-imprimir { max-width: 680px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; }
+    .btn-print { background: #0284c7; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .encabezado { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 20px; }
+    .marca { font-size: 22px; font-weight: 800; letter-spacing: 0.06em; margin: 0; }
+    .sub { font-size: 12px; color: #4b5563; margin-top: 2px; }
+    .folio { text-align: right; }
+    .folio strong { font-size: 18px; display: block; }
+    .grid-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-bottom: 22px; font-size: 14px; }
+    .grid-datos span { color: #6b7280; display: block; font-size: 12px; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14px; }
+    th { text-align: left; border-bottom: 1px solid #9ca3af; padding: 8px 6px; font-size: 12px; text-transform: uppercase; color: #374151; }
+    td { border-bottom: 1px solid #e5e7eb; padding: 10px 6px; vertical-align: top; }
+    .num { text-align: right; white-space: nowrap; }
+    .pers { font-size: 12px; color: #4b5563; margin-top: 3px; }
+    .total-caja { text-align: right; font-size: 18px; font-weight: 700; margin-top: 8px; }
+    .pie { margin-top: 30px; padding-top: 12px; border-top: 1px dashed #9ca3af; font-size: 12px; color: #4b5563; text-align: center; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .hoja { box-shadow: none; padding: 0; max-width: 100%; }
+      .barra-imprimir { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-imprimir">
+    <button class="btn-print" onclick="window.print()">Guardar como PDF / Imprimir</button>
+  </div>
+  <div class="hoja">
+    <div class="encabezado">
+      <div>
+        <h1 class="marca">MOVIKA ACCESORIOS</h1>
+        <div class="sub">Nota de remisión y comprobante de pedido</div>
+      </div>
+      <div class="folio">
+        <strong>Pedido #${pedido.idPedido}</strong>
+        <div class="sub">Estado: ${escapar(pedido.estado)}</div>
+      </div>
+    </div>
+    <div class="grid-datos">
+      <div><span>Cliente</span><strong>${escapar(cliente ? cliente.nombre : "Cliente #" + pedido.idCliente)}</strong></div>
+      <div><span>WhatsApp</span><strong>${escapar(cliente ? cliente.contactoWhatsapp : "—")}</strong></div>
+      <div><span>Punto de entrega</span><strong>${escapar(pedido.puntoEntrega)}</strong></div>
+      <div><span>Fecha de compromiso</span><strong>${formatearFecha(pedido.fechaCompromiso)}</strong></div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Pieza</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th></tr>
+      </thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <div class="total-caja">Total: ${escapar(formatoPesos.format(pedido.total))}</div>
+    <div class="pie">Gracias por elegir Movika Accesorios · Conserva esta nota como comprobante de tu pedido.</div>
+  </div>
+  <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };<\/script>
+</body>
+</html>`);
+    win.document.close();
+  }
 
   // ==================================================================
   // PANTALLA: NUEVO PEDIDO (Tarea 6 · RF3 · RN-04, RN-06)
@@ -600,7 +699,6 @@ async function mostrarCatalogo(contenedor) {
     }
     if (mi !== vistaActiva) return;
 
-    // Sin clientes o sin piezas no se puede crear un pedido: se guía a la persona.
     if (clientes.length === 0 || productos.length === 0) {
       let guia = "";
       if (clientes.length === 0) {
@@ -623,8 +721,7 @@ async function mostrarCatalogo(contenedor) {
     }
 
     const puntosUsados = Array.from(new Set(pedidosPrevios.map((p) => p.puntoEntrega).filter(Boolean)));
-
-    let partidas = []; // { idProducto, nombre, cantidad, precioUnitario, personalizacion }
+    let partidas = [];
 
     contenedor.innerHTML = `
       <section class="panel" aria-labelledby="ped-titulo">
@@ -694,6 +791,7 @@ async function mostrarCatalogo(contenedor) {
 
           <p id="ped-error" role="alert" hidden class="mensaje mensaje-error"></p>
           <p id="ped-exito" role="status" hidden class="mensaje mensaje-exito"></p>
+          <div id="ped-post-acciones" class="filtros" hidden></div>
 
           <div class="acciones">
             <button type="submit" class="boton">Crear pedido</button>
@@ -703,6 +801,7 @@ async function mostrarCatalogo(contenedor) {
 
     const form = contenedor.querySelector("#ped-form");
     const errorPieza = contenedor.querySelector("#ped-error-pieza");
+    const cajaPost = contenedor.querySelector("#ped-post-acciones");
     const mostrarMensaje = crearMensajero(
       contenedor.querySelector("#ped-error"),
       contenedor.querySelector("#ped-exito")
@@ -741,7 +840,6 @@ async function mostrarCatalogo(contenedor) {
       const cantidad = contenedor.querySelector("#ped-cantidad");
       const personalizacion = contenedor.querySelector("#ped-personalizacion");
 
-      // La regla vive en logica.js
       const resultado = window.Logica.validarPartida({ idProducto: selector.value, cantidad: cantidad.value });
       if (!resultado.valida) {
         errorPieza.textContent = resultado.mensaje;
@@ -764,7 +862,7 @@ async function mostrarCatalogo(contenedor) {
           idProducto: producto.idProducto,
           nombre: producto.nombrePieza,
           cantidad: Number(cantidad.value),
-          precioUnitario: producto.precio, // el precio queda congelado al agregar la pieza
+          precioUnitario: producto.precio,
           personalizacion: texto,
         });
       }
@@ -772,13 +870,13 @@ async function mostrarCatalogo(contenedor) {
       selector.value = "";
       cantidad.value = "1";
       personalizacion.value = "";
-      mostrarMensaje(null, ""); // oculta el error o el éxito anterior del pedido
+      mostrarMensaje(null, "");
+      cajaPost.hidden = true;
       pintarCarrito();
     }
 
     contenedor.querySelector("#ped-agregar").addEventListener("click", agregarPieza);
 
-    // Enter en estos campos agrega la pieza (no envía el pedido por accidente)
     ["#ped-cantidad", "#ped-personalizacion"].forEach(function (selector) {
       contenedor.querySelector(selector).addEventListener("keydown", function (evento) {
         if (evento.key === "Enter") {
@@ -799,8 +897,6 @@ async function mostrarCatalogo(contenedor) {
       evento.preventDefault();
 
       const f = new FormData(form);
-
-      // Las reglas viven en logica.js; aquí solo se muestra el resultado.
       const resultado = window.Logica.armarPedido({
         idCliente: String(f.get("idCliente") || ""),
         partidas: partidas,
@@ -821,7 +917,6 @@ async function mostrarCatalogo(contenedor) {
         return;
       }
 
-      // El guardado vive en datos.js (o datos-supabase.js).
       let guardado;
       bloquearEnvio(form, true);
       try {
@@ -833,7 +928,9 @@ async function mostrarCatalogo(contenedor) {
       }
       bloquearEnvio(form, false);
       if (mi !== vistaActiva) return;
+
       const cliente = clientes.find((c) => c.idCliente === guardado.idCliente);
+      const partidasGuardadas = resultado.partidas;
 
       partidas = [];
       form.reset();
@@ -843,6 +940,20 @@ async function mostrarCatalogo(contenedor) {
         "Pedido #" + guardado.idPedido + " creado para " + (cliente ? cliente.nombre : "el cliente") +
           ". Total: " + formatoPesos.format(guardado.total) + ". Estado: " + guardado.estado + "."
       );
+
+      cajaPost.hidden = false;
+      cajaPost.innerHTML =
+        '<button type="button" class="boton boton-chico" id="ped-btn-wa">Enviar ticket por WhatsApp</button>' +
+        '<button type="button" class="boton boton-chico" id="ped-btn-pdf">Nota PDF / Imprimir</button>';
+      cajaPost.querySelector("#ped-btn-wa").onclick = function () {
+        abrirWhatsAppPedido(guardado, cliente, partidasGuardadas, productos, function (msg) {
+          mostrarMensaje(contenedor.querySelector("#ped-error"), msg);
+        });
+      };
+      cajaPost.querySelector("#ped-btn-pdf").onclick = function () {
+        abrirComprobantePDF(guardado, cliente, partidasGuardadas, productos);
+      };
+
       contenedor.querySelector("#ped-cliente").focus();
     });
 
@@ -850,10 +961,8 @@ async function mostrarCatalogo(contenedor) {
   }
 
   // ==================================================================
-  // PANTALLA: PEDIDOS — lista y DETALLE con cambio de estado (Tarea 7 · RF4)
+  // PANTALLA: PEDIDOS — lista y DETALLE (Tareas 7 y 8 + Fase 3)
   // ==================================================================
-  // La lista (Tarea 8) tiene filtros, agrupa por punto de entrega y muestra primero los atrasados.
-  // El detalle (Tarea 7) permite cambiar el estado, cancelar con motivo y modificar la fecha.
 
   const ETIQUETAS_ACCION = {
     iniciarPreparacion: "Iniciar preparación",
@@ -862,7 +971,6 @@ async function mostrarCatalogo(contenedor) {
     modificarFecha: "Modificar fecha de compromiso",
   };
 
-  /** "En proceso" → "estado-en-proceso" (para el color de la etiqueta de estado). */
   function claseEstado(estado) {
     return "estado-" + String(estado || "").toLowerCase().replace(/\s+/g, "-");
   }
@@ -871,7 +979,6 @@ async function mostrarCatalogo(contenedor) {
     mostrarListaPedidos(contenedor);
   }
 
-  // Filtros del listado: se conservan al entrar a un detalle y volver.
   let filtrosPedidos = { estado: "", idCliente: "", soloAtrasados: false };
 
   function textoPedidos(n) {
@@ -882,7 +989,6 @@ async function mostrarCatalogo(contenedor) {
     return n === 1 ? "1 atrasado" : n + " atrasados";
   }
 
-  // Listado de pedidos (Tarea 8 · RF5): filtros, pendientes agrupados por punto de entrega y atrasados primero.
   async function mostrarListaPedidos(contenedor) {
     const mi = ++vistaActiva;
     mostrarCargando(contenedor);
@@ -1011,7 +1117,7 @@ async function mostrarCatalogo(contenedor) {
         soloAtrasados: filtrosPedidos.soloAtrasados,
         hoy: hoy,
       });
-      const ordenados = window.Logica.ordenarPedidos(visibles, hoy); // atrasados primero
+      const ordenados = window.Logica.ordenarPedidos(visibles, hoy);
       const porEntregar = ordenados.filter((p) => p.estado === "Pendiente" || p.estado === "En proceso");
       const cerrados = ordenados.filter((p) => p.estado === "Entregado" || p.estado === "Cancelado");
       const nAtrasados = porEntregar.filter((p) => window.Logica.esAtrasado(p, hoy)).length;
@@ -1030,7 +1136,6 @@ async function mostrarCatalogo(contenedor) {
             ". Aparecen primero y resaltados.</p>";
         }
 
-        // Pendientes y en proceso: agrupados por punto de entrega, con los atrasados primero.
         window.Logica.agruparPorPuntoEntrega(porEntregar, hoy).forEach(function (g) {
           html += `
             <section class="panel grupo-entrega" aria-label="Entrega: ${escapar(g.puntoEntrega)}">
@@ -1088,10 +1193,6 @@ async function mostrarCatalogo(contenedor) {
     pintarResultados();
   }
 
-  /**
-   * Detalle de un pedido: estado, datos, piezas y las acciones que su estado permite.
-   * `aviso` = { exito } con el mensaje que se muestra tras una acción (la pantalla se vuelve a dibujar).
-   */
   async function mostrarDetallePedido(contenedor, idPedido, aviso) {
     const mi = ++vistaActiva;
     mostrarCargando(contenedor);
@@ -1129,7 +1230,7 @@ async function mostrarCatalogo(contenedor) {
       return;
     }
 
-    const acciones = window.Logica.accionesDisponibles(pedido); // la regla vive en logica.js
+    const acciones = window.Logica.accionesDisponibles(pedido);
 
     contenedor.innerHTML = `
       <div id="det-raiz">
@@ -1178,6 +1279,15 @@ async function mostrarCatalogo(contenedor) {
           <p class="total">Total: ${escapar(formatoPesos.format(pedido.total))}</p>
         </section>
 
+        <section class="panel" aria-labelledby="det-comp-titulo">
+          <h2 id="det-comp-titulo">Comprobante y contacto</h2>
+          <div class="filtros">
+            <button type="button" class="boton boton-chico" data-accion="enviarWhatsApp">Enviar ticket por WhatsApp</button>
+            <button type="button" class="boton boton-chico" data-accion="copiarTicket">Copiar resumen</button>
+            <button type="button" class="boton boton-chico" data-accion="imprimirPDF">Nota PDF / Imprimir</button>
+          </div>
+        </section>
+
         <section class="panel" aria-labelledby="det-acciones-titulo">
           <h2 id="det-acciones-titulo">Acciones</h2>
           <p id="det-error" role="alert" hidden class="mensaje mensaje-error"></p>
@@ -1206,8 +1316,6 @@ async function mostrarCatalogo(contenedor) {
 
     if (aviso && aviso.exito) mostrarMensaje(cajaExito, aviso.exito);
 
-    // Guarda el pedido que devolvió logica.js y vuelve a dibujar el detalle con el aviso de éxito.
-    // Si otra persona ya cambió el pedido, la base de datos lo rechaza y se muestra el aviso.
     let ocupado = false;
     async function guardarYRefrescar(resultado) {
       ocupado = true;
@@ -1257,9 +1365,24 @@ async function mostrarCatalogo(contenedor) {
 
       if (accion === "volver") {
         mostrarListaPedidos(contenedor);
+      } else if (accion === "enviarWhatsApp") {
+        abrirWhatsAppPedido(pedido, cliente, partidas, productos, function (msg) {
+          mostrarMensaje(cajaError, msg);
+        });
+      } else if (accion === "copiarTicket") {
+        const texto = window.Logica.generarTextoTicketWhatsApp(pedido, cliente, partidas, productos);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(texto).then(function () {
+            mostrarMensaje(cajaExito, "Resumen del pedido copiado al portapapeles.");
+          });
+        } else {
+          mostrarMensaje(cajaError, "No se pudo copiar automáticamente en este navegador.");
+        }
+      } else if (accion === "imprimirPDF") {
+        abrirComprobantePDF(pedido, cliente, partidas, productos);
       } else if (accion === "iniciarPreparacion" || accion === "registrarEntrega") {
         const destino = accion === "iniciarPreparacion" ? "En proceso" : "Entregado";
-        const resultado = window.Logica.cambiarEstadoPedido(pedido, destino); // la regla vive en logica.js
+        const resultado = window.Logica.cambiarEstadoPedido(pedido, destino);
         if (resultado.ok) guardarYRefrescar(resultado);
         else mostrarMensaje(cajaError, resultado.mensaje);
       } else if (accion === "cancelar" || accion === "modificarFecha") {
@@ -1278,7 +1401,7 @@ async function mostrarCatalogo(contenedor) {
         }
       } else if (accion === "confirmarFecha") {
         const campo = zonaFormulario.querySelector("#det-fecha-nueva");
-        const resultado = window.Logica.modificarFechaCompromiso(pedido, campo.value); // Tarea 3
+        const resultado = window.Logica.modificarFechaCompromiso(pedido, campo.value);
         if (resultado.ok) {
           guardarYRefrescar(resultado);
         } else {
@@ -1290,8 +1413,116 @@ async function mostrarCatalogo(contenedor) {
   }
 
   // ==================================================================
-  // REGISTRO DE PANTALLAS (el menú y la navegación están en ui-pixel.js)
+  // PANTALLA: MÉTRICAS DE VENTAS (Fase 3)
   // ==================================================================
+
+  async function mostrarMetricas(contenedor) {
+    const mi = ++vistaActiva;
+    mostrarCargando(contenedor);
+
+    let pedidos, productos;
+    try {
+      [pedidos, productos] = await Promise.all([
+        window.Datos.obtenerPedidos(),
+        window.Datos.obtenerProductos(),
+      ]);
+      const listasPartidas = await Promise.all(
+        pedidos.map((p) => window.Datos.obtenerPartidasDePedido(p.idPedido))
+      );
+      if (mi !== vistaActiva) return;
+
+      const todasPartidas = listasPartidas.flat();
+      const m = window.Logica.calcularMetricasVentas(pedidos, todasPartidas, productos);
+
+      contenedor.innerHTML = `
+        <section class="panel" aria-labelledby="met-titulo">
+          <div class="encabezado-lista">
+            <h2 id="met-titulo">Métricas de ventas</h2>
+            <span class="contador">${pedidos.length} pedidos totales</span>
+          </div>
+          <div class="lista dos-columnas">
+            <article class="ficha">
+              <h3>Ingresos cobrados</h3>
+              <p class="precio">${escapar(formatoPesos.format(m.ingresosCobrados))}</p>
+              <p>${m.pedidosEntregados} ${m.pedidosEntregados === 1 ? "pedido entregado" : "pedidos entregados"}</p>
+            </article>
+            <article class="ficha">
+              <h3>Por cobrar (en curso)</h3>
+              <p class="precio">${escapar(formatoPesos.format(m.ventasEnCurso))}</p>
+              <p>${m.pedidosActivos} ${m.pedidosActivos === 1 ? "pedido activo" : "pedidos activos"}</p>
+            </article>
+            <article class="ficha">
+              <h3>Ticket promedio</h3>
+              <p class="precio">${escapar(formatoPesos.format(m.ticketPromedio))}</p>
+              <p>Promedio por pedido entregado</p>
+            </article>
+            <article class="ficha">
+              <h3>Pedidos cancelados</h3>
+              <p class="precio">${m.pedidosCancelados}</p>
+              <p>Excluidos de ingresos</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="met-piezas-titulo">
+          <div class="encabezado-lista">
+            <h2 id="met-piezas-titulo">Piezas más vendidas</h2>
+            <span class="contador">${m.topPiezas.length} modelos</span>
+          </div>
+          ${
+            m.topPiezas.length === 0
+              ? '<p class="vacio">Aún no hay piezas vendidas en pedidos activos o entregados.</p>'
+              : '<div class="tabla-envoltura"><table class="tabla-pedidos"><thead><tr><th>Pieza</th><th>Tipo</th><th>Unidades</th><th>Ingresos</th></tr></thead><tbody>' +
+                m.topPiezas
+                  .map(
+                    (item) => `
+                  <tr>
+                    <td data-label="Pieza"><strong>${escapar(item.nombre)}</strong></td>
+                    <td data-label="Tipo">${escapar(item.tipo || "—")}</td>
+                    <td data-label="Unidades">${item.unidades}</td>
+                    <td data-label="Ingresos">${escapar(formatoPesos.format(item.ingresos))}</td>
+                  </tr>`
+                  )
+                  .join("") +
+                "</tbody></table></div>"
+          }
+        </section>
+
+        <section class="panel" aria-labelledby="met-puntos-titulo">
+          <div class="encabezado-lista">
+            <h2 id="met-puntos-titulo">Puntos de entrega frecuentes</h2>
+            <span class="contador">${m.topPuntos.length} ubicaciones</span>
+          </div>
+          ${
+            m.topPuntos.length === 0
+              ? '<p class="vacio">Sin entregas registradas todavía.</p>'
+              : '<div class="lista">' +
+                m.topPuntos
+                  .map(
+                    (pt) => `
+                  <div class="linea">
+                    <div class="info">
+                      <strong>${escapar(pt.punto)}</strong>
+                      <span>${pt.pedidos} ${pt.pedidos === 1 ? "pedido" : "pedidos"} · ${escapar(formatoPesos.format(pt.ingresos))}</span>
+                    </div>
+                  </div>`
+                  )
+                  .join("") +
+                "</div>"
+          }
+        </section>`;
+    } catch (error) {
+      if (mi !== vistaActiva) return;
+      mostrarErrorDeCarga(contenedor, error, function () {
+        mostrarMetricas(contenedor);
+      });
+    }
+  }
+
+  // ==================================================================
+  // REGISTRO DE PANTALLAS Y ARRANQUE
+  // ==================================================================
+
   function mostrarErrorGeneral(texto) {
     const c = document.getElementById("contenido");
     if (!c) return;
@@ -1313,7 +1544,6 @@ async function mostrarCatalogo(contenedor) {
       return;
     }
 
-    // Modo nube: nadie ve la aplicación hasta iniciar sesión.
     if (window.Datos.esNube) {
       if (!window.Acceso) {
         mostrarErrorGeneral("No se cargó acceso.js. Revisa el orden de los scripts en index.html.");
@@ -1334,10 +1564,18 @@ async function mostrarCatalogo(contenedor) {
       return;
     }
 
-    window.UI.registrarVista("clientes", mostrarClientes);   // Tarea 4
-    window.UI.registrarVista("catalogo", mostrarCatalogo);   // Tarea 5
-    window.UI.registrarVista("pedido", mostrarNuevoPedido);   // Tarea 6
-    window.UI.registrarVista("pedidos", mostrarPedidos);      // Tareas 7 y 8
+    if (window.Datos.esNube) {
+      const estadoPie = document.querySelector(".estado-sistema span:last-child");
+      if (estadoPie) estadoPie.textContent = "Nube Supabase activa";
+    }
+
+    window.UI.registrarVista("clientes", mostrarClientes);
+    window.UI.registrarVista("catalogo", mostrarCatalogo);
+    window.UI.registrarVista("pedido", mostrarNuevoPedido);
+    window.UI.registrarVista("pedidos", mostrarPedidos);
+    window.UI.registrarVista("metricas", mostrarMetricas);
+
+    window.UI.mostrarInicio();
   }
 
   arrancar();
