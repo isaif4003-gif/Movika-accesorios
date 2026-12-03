@@ -144,6 +144,39 @@
     return c || null;
   }
 
+  function actualizarProducto(datos) {
+  inicializarDatos();
+  const d = datos || {};
+  const id = Number(d.idProducto);
+  const lista = leerJSON(CLAVES.productos, []);
+  const i = lista.findIndex((x) => x.idProducto === id);
+  if (i === -1) return null;
+  lista[i] = {
+    ...lista[i],
+    nombrePieza: d.nombrePieza ?? lista[i].nombrePieza,
+    tipoAccesorio: d.tipoAccesorio ?? lista[i].tipoAccesorio,
+    precio: d.precio !== undefined ? Number(d.precio) : lista[i].precio,
+    descripcion: d.descripcion ?? lista[i].descripcion,
+    materialPersonalizable: d.materialPersonalizable ?? lista[i].materialPersonalizable,
+    idProducto: lista[i].idProducto,
+  };
+  escribirJSON(CLAVES.productos, lista);
+  return copia(lista[i]);
+}
+
+function eliminarProducto(idProducto) {
+  inicializarDatos();
+  const id = Number(idProducto);
+  const enPedido = leerJSON(CLAVES.partidas, []).some((pt) => pt.idProducto === id);
+  if (enPedido) {
+    throw new Error("No se puede eliminar esta pieza porque ya forma parte de un pedido.");
+  }
+  const lista = leerJSON(CLAVES.productos, []);
+  const filtrada = lista.filter((p) => p.idProducto !== id);
+  if (filtrada.length === lista.length) return false;
+  escribirJSON(CLAVES.productos, filtrada);
+  return true;
+}
   // ------------------------------------------------------------------
   // 5. PRODUCTO (RF2)
   // idProducto, nombrePieza, tipoAccesorio, precio, descripcion,
@@ -287,6 +320,7 @@
     guardarProducto, obtenerProductos, obtenerProductoPorId,
     guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
     guardarPartida, obtenerPartidasDePedido, eliminarCliente,
+    actualizarProducto, eliminarProducto,
   };
 
   if (typeof module !== "undefined" && module.exports) {

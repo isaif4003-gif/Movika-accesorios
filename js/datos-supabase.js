@@ -180,6 +180,35 @@
       const fila = await esperar(cliente.from("productos").select("*").eq("id", Number(id)).maybeSingle());
       return fila ? aProducto(fila) : null;
     }
+    async function actualizarProducto(d) {
+    const x = d || {};
+    const fila = await esperar(
+      cliente
+        .from("productos")
+        .update({
+          nombre_pieza: x.nombrePieza ?? "",
+          tipo_accesorio: x.tipoAccesorio ?? "",
+          precio: Number(x.precio),
+          descripcion: x.descripcion ?? "",
+          material_personalizable: x.materialPersonalizable ?? "",
+        })
+        .eq("id", Number(x.idProducto))
+        .select()
+        .single()
+    );
+    return aProducto(fila);
+  }
+
+  async function eliminarProducto(id) {
+    const partidas = await esperar(
+      cliente.from("partidas_pedido").select("id").eq("id_producto", Number(id)).limit(1)
+    );
+    if (partidas && partidas.length > 0) {
+      throw new Error("No se puede eliminar esta pieza porque ya forma parte de un pedido.");
+    }
+    await esperar(cliente.from("productos").delete().eq("id", Number(id)));
+    return true;
+  }
 
     // ---- Pedidos (RF3, RF4, RF5) ----
     async function obtenerPedidos() {
@@ -252,7 +281,7 @@
       TIPOS_ACCESORIO,
       inicializarDatos: async () => true,
       guardarCliente, obtenerClientes, obtenerClientePorId, eliminarCliente,
-      guardarProducto, obtenerProductos, obtenerProductoPorId,
+      guardarProducto, obtenerProductos, obtenerProductoPorId, actualizarProducto, eliminarProducto,
       guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
       obtenerPartidasDePedido,
     };

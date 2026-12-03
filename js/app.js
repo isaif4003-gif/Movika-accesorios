@@ -79,163 +79,198 @@
     if (boton) boton.disabled = bloqueado;
   }
 
-  // ==================================================================
-  // PANTALLA: CLIENTES (Tarea 4 · RF1)
-  // ==================================================================
+ // ==================================================================
+// PANTALLA: CLIENTES (Tarea 4 · RF1) + Buscador y Eliminación
+// ==================================================================
 
-  async function mostrarClientes(contenedor) {
-    const mi = ++vistaActiva;
-    contenedor.innerHTML = `
-      <section class="panel" aria-labelledby="cli-titulo">
-        <h2 id="cli-titulo">Registrar cliente</h2>
-        <form id="cli-form" class="formulario" novalidate>
-          <div class="grupo">
-            <label for="cli-nombre" class="etiqueta">Nombre <span class="obligatorio">*</span></label>
-            <input id="cli-nombre" name="nombre" type="text" autocomplete="off" class="campo">
-          </div>
+function normalizarBusqueda(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
 
-          <div class="grupo">
-            <label for="cli-whatsapp" class="etiqueta">WhatsApp <span class="obligatorio">*</span></label>
-            <input id="cli-whatsapp" name="contactoWhatsapp" type="tel" inputmode="tel"
-                   autocomplete="off" placeholder="Ej. 5512345678" class="campo">
-          </div>
+async function mostrarClientes(contenedor) {
+  const mi = ++vistaActiva;
+  let terminoBusqueda = "";
 
-          <div class="grupo fila-doble">
-            <div>
-              <label for="cli-metal" class="etiqueta">Metal preferido</label>
-              <input id="cli-metal" name="metalPreferido" type="text" autocomplete="off"
-                     placeholder="Ej. Plata 925" class="campo">
-            </div>
-            <div>
-              <label for="cli-talla" class="etiqueta">Talla</label>
-              <input id="cli-talla" name="talla" type="text" autocomplete="off"
-                     placeholder="Ej. 7" class="campo">
-            </div>
-          </div>
+  contenedor.innerHTML = `
+  <section class="panel" aria-labelledby="cli-titulo">
+  <h2 id="cli-titulo">Registrar cliente</h2>
+  <form id="cli-form" class="formulario" novalidate>
+  <div class="grupo">
+  <label for="cli-nombre" class="etiqueta">Nombre <span class="obligatorio">*</span></label>
+  <input id="cli-nombre" name="nombre" type="text" autocomplete="off" class="campo">
+  </div>
 
-          <div class="grupo">
-            <label for="cli-fecha" class="etiqueta">Fecha importante</label>
-            <input id="cli-fecha" name="fechaImportante" type="date" class="campo">
-          </div>
+  <div class="grupo">
+  <label for="cli-whatsapp" class="etiqueta">WhatsApp <span class="obligatorio">*</span></label>
+  <input id="cli-whatsapp" name="contactoWhatsapp" type="tel" inputmode="tel"
+  autocomplete="off" placeholder="Ej. 5512345678" class="campo">
+  </div>
 
-          <div class="grupo">
-            <label for="cli-notas" class="etiqueta">Notas y preferencias</label>
-            <textarea id="cli-notas" name="notasPreferencias" rows="3" class="campo"></textarea>
-          </div>
+  <div class="grupo fila-doble">
+  <div>
+  <label for="cli-metal" class="etiqueta">Metal preferido</label>
+  <input id="cli-metal" name="metalPreferido" type="text" autocomplete="off"
+  placeholder="Ej. Plata 925" class="campo">
+  </div>
+  <div>
+  <label for="cli-talla" class="etiqueta">Talla</label>
+  <input id="cli-talla" name="talla" type="text" autocomplete="off"
+  placeholder="Ej. 7" class="campo">
+  </div>
+  </div>
 
-          <p id="cli-error" role="alert" hidden class="mensaje mensaje-error"></p>
-          <p id="cli-exito" role="status" hidden class="mensaje mensaje-exito"></p>
+  <div class="grupo">
+  <label for="cli-fecha" class="etiqueta">Fecha importante</label>
+  <input id="cli-fecha" name="fechaImportante" type="date" class="campo">
+  </div>
 
-          <div class="acciones">
-            <button type="submit" class="boton">Guardar cliente</button>
-          </div>
-        </form>
-      </section>
+  <div class="grupo">
+  <label for="cli-notas" class="etiqueta">Notas y preferencias</label>
+  <textarea id="cli-notas" name="notasPreferencias" rows="3" class="campo"></textarea>
+  </div>
 
-      <section class="panel" aria-labelledby="cli-lista-titulo">
-        <div class="encabezado-lista">
-          <h2 id="cli-lista-titulo">Clientes registrados</h2>
-          <span id="cli-contador" class="contador"></span>
-        </div>
-        <div id="cli-lista" class="lista"></div>
-      </section>`;
+  <p id="cli-error" role="alert" hidden class="mensaje mensaje-error"></p>
+  <p id="cli-exito" role="status" hidden class="mensaje mensaje-exito"></p>
 
-    const form = contenedor.querySelector("#cli-form");
-    const mostrarMensaje = crearMensajero(
-      contenedor.querySelector("#cli-error"),
-      contenedor.querySelector("#cli-exito")
-    );
+  <div class="acciones">
+  <button type="submit" class="boton">Guardar cliente</button>
+  </div>
+  </form>
+  </section>
 
-    async function pintarLista() {
-      const lista = contenedor.querySelector("#cli-lista");
-      const contador = contenedor.querySelector("#cli-contador");
-      let clientes;
-      try {
-        clientes = (await window.Datos.obtenerClientes()).reverse(); // el más reciente primero
-      } catch (error) {
-        if (mi !== vistaActiva) return;
-        contador.textContent = "";
-        lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cli-error-carga"></p>';
-        lista.querySelector("#cli-error-carga").textContent = mensajeDeError(error);
-        return;
-      }
+  <section class="panel" aria-labelledby="cli-lista-titulo">
+  <div class="encabezado-lista">
+  <h2 id="cli-lista-titulo">Clientes registrados</h2>
+  <span id="cli-contador" class="contador"></span>
+  </div>
+  <div class="barra-busqueda">
+  <input id="cli-buscar" type="search" autocomplete="off"
+  placeholder="Buscar por nombre, WhatsApp, metal o talla..." class="campo">
+  </div>
+  <div id="cli-lista" class="lista"></div>
+  </section>`;
+
+  const form = contenedor.querySelector("#cli-form");
+  const mostrarMensaje = crearMensajero(
+    contenedor.querySelector("#cli-error"),
+    contenedor.querySelector("#cli-exito")
+  );
+
+  async function pintarLista() {
+    const lista = contenedor.querySelector("#cli-lista");
+    const contador = contenedor.querySelector("#cli-contador");
+    let todos;
+    try {
+      todos = (await window.Datos.obtenerClientes()).reverse();
+    } catch (error) {
       if (mi !== vistaActiva) return;
+      contador.textContent = "";
+      lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cli-error-carga"></p>';
+      lista.querySelector("#cli-error-carga").textContent = mensajeDeError(error);
+      return;
+    }
+    if (mi !== vistaActiva) return;
 
-      contador.textContent = clientes.length === 1 ? "1 cliente" : clientes.length + " clientes";
-
-      if (clientes.length === 0) {
-        lista.innerHTML = '<p class="vacio">Todavía no hay clientes registrados.</p>';
-        return;
-      }
-
-      lista.innerHTML = clientes
-        .map((c) => {
-          const datos = [
-            c.metalPreferido ? "Metal: " + escapar(c.metalPreferido) : "",
-            c.talla ? "Talla: " + escapar(c.talla) : "",
-            c.fechaImportante ? "Fecha importante: " + formatearFecha(c.fechaImportante) : "",
-          ].filter(Boolean);
-
-          return `
-            <article class="ficha">
-              <h3>${escapar(c.nombre)}</h3>
-              <p>WhatsApp: ${escapar(c.contactoWhatsapp)}</p>
-              ${
-                datos.length
-                  ? '<p class="datos">' + datos.map((d) => '<span class="dato">' + d + "</span>").join("") + "</p>"
-                  : ""
-              }
-              ${c.notasPreferencias ? "<p>" + escapar(c.notasPreferencias) + "</p>" : ""}
-      <div class="acciones">
-        <button type="button" class="boton boton-chico" data-eliminar-cliente="${c.idCliente}">Eliminar</button>
-      </div>
-    </article>`;
+    const q = normalizarBusqueda(terminoBusqueda);
+    const clientes = q
+      ? todos.filter((c) => {
+          const bolsa = normalizarBusqueda(
+            [c.nombre, c.contactoWhatsapp, c.metalPreferido, c.talla, c.notasPreferencias].join(" ")
+          );
+          return bolsa.includes(q);
         })
-        .join("");
+      : todos;
+
+    if (q && todos.length > 0) {
+      contador.textContent = clientes.length + " de " + todos.length;
+    } else {
+      contador.textContent = clientes.length === 1 ? "1 cliente" : clientes.length + " clientes";
     }
 
-    form.addEventListener("submit", async function (evento) {
-      evento.preventDefault();
+    if (clientes.length === 0) {
+      lista.innerHTML =
+        '<p class="vacio">' +
+        (todos.length === 0
+          ? "Todavía no hay clientes registrados."
+          : "Ningún cliente coincide con tu búsqueda.") +
+        "</p>";
+      return;
+    }
 
-      const f = new FormData(form);
-      const cliente = {
-        nombre: String(f.get("nombre") || "").trim(),
-        contactoWhatsapp: String(f.get("contactoWhatsapp") || "").trim(),
-        metalPreferido: String(f.get("metalPreferido") || "").trim(),
-        talla: String(f.get("talla") || "").trim(),
-        fechaImportante: String(f.get("fechaImportante") || ""),
-        notasPreferencias: String(f.get("notasPreferencias") || "").trim(),
-      };
+    lista.innerHTML = clientes
+      .map((c) => {
+        const datos = [
+          c.metalPreferido ? "Metal: " + escapar(c.metalPreferido) : "",
+          c.talla ? "Talla: " + escapar(c.talla) : "",
+          c.fechaImportante ? "Fecha importante: " + formatearFecha(c.fechaImportante) : "",
+        ].filter(Boolean);
 
-      // La regla vive en logica.js; aquí solo se muestra el resultado.
-      const resultado = window.Logica.validarCliente(cliente);
-      if (!resultado.valida) {
-        mostrarMensaje(contenedor.querySelector("#cli-error"), resultado.mensaje);
-        const campoConError = cliente.nombre === "" ? "#cli-nombre" : "#cli-whatsapp";
-        contenedor.querySelector(campoConError).focus();
-        return;
-      }
+        return `
+        <article class="ficha">
+        <h3>${escapar(c.nombre)}</h3>
+        <p>WhatsApp: ${escapar(c.contactoWhatsapp)}</p>
+        ${
+          datos.length
+            ? '<p class="datos">' + datos.map((d) => '<span class="dato">' + d + "</span>").join("") + "</p>"
+            : ""
+        }
+        ${c.notasPreferencias ? "<p>" + escapar(c.notasPreferencias) + "</p>" : ""}
+        <div class="acciones">
+          <button type="button" class="boton boton-chico" data-eliminar-cliente="${c.idCliente}">Eliminar</button>
+        </div>
+        </article>`;
+      })
+      .join("");
+  }
 
-      // El guardado vive en datos.js (o datos-supabase.js).
-      bloquearEnvio(form, true);
-      try {
-        await window.Datos.guardarCliente(cliente);
-      } catch (error) {
-        bloquearEnvio(form, false);
-        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
-        return;
-      }
-      bloquearEnvio(form, false);
-      if (mi !== vistaActiva) return;
-      form.reset();
-      mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
-      await pintarLista();
-      if (mi !== vistaActiva) return;
-      contenedor.querySelector("#cli-nombre").focus();
-    });
-
+  contenedor.querySelector("#cli-buscar").addEventListener("input", function (evento) {
+    terminoBusqueda = evento.target.value;
     pintarLista();
-    contenedor.querySelector("#cli-lista").addEventListener("click", async function (evento) {
+  });
+
+  form.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+
+    const f = new FormData(form);
+    const cliente = {
+      nombre: String(f.get("nombre") || "").trim(),
+      contactoWhatsapp: String(f.get("contactoWhatsapp") || "").trim(),
+      metalPreferido: String(f.get("metalPreferido") || "").trim(),
+      talla: String(f.get("talla") || "").trim(),
+      fechaImportante: String(f.get("fechaImportante") || ""),
+      notasPreferencias: String(f.get("notasPreferencias") || "").trim(),
+    };
+
+    const resultado = window.Logica.validarCliente(cliente);
+    if (!resultado.valida) {
+      mostrarMensaje(contenedor.querySelector("#cli-error"), resultado.mensaje);
+      const campoConError = cliente.nombre === "" ? "#cli-nombre" : "#cli-whatsapp";
+      contenedor.querySelector(campoConError).focus();
+      return;
+    }
+
+    bloquearEnvio(form, true);
+    try {
+      await window.Datos.guardarCliente(cliente);
+    } catch (error) {
+      bloquearEnvio(form, false);
+      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
+      return;
+    }
+    bloquearEnvio(form, false);
+    if (mi !== vistaActiva) return;
+    form.reset();
+    mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
+    await pintarLista();
+    if (mi !== vistaActiva) return;
+    contenedor.querySelector("#cli-nombre").focus();
+  });
+
+  contenedor.querySelector("#cli-lista").addEventListener("click", async function (evento) {
     const btn = evento.target.closest("button[data-eliminar-cliente]");
     if (!btn) return;
     const id = Number(btn.getAttribute("data-eliminar-cliente"));
@@ -252,197 +287,294 @@
       if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cli-error"), mensajeDeError(error));
     }
   });
+
+  pintarLista();
 }
 
-  // ==================================================================
-  // PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2)
-  // ==================================================================
+// ==================================================================
+// PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2) + Edición, Borrado y Buscador
+// ==================================================================
 
-  // Nombre en plural para los botones del filtro (el valor guardado sigue siendo el singular).
-  const ETIQUETA_FILTRO = { Anillo: "Anillos", Aretes: "Aretes", Collar: "Collares", Pulsera: "Pulseras" };
+const ETIQUETA_FILTRO = { Anillo: "Anillos", Aretes: "Aretes", Collar: "Collares", Pulsera: "Pulseras" };
 
-  const formatoPesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+const formatoPesos = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 
-  async function mostrarCatalogo(contenedor) {
-    const mi = ++vistaActiva;
-    const tipos = window.Logica.TIPOS_ACCESORIO;
-    let filtroActual = ""; // "" = todos
+async function mostrarCatalogo(contenedor) {
+  const mi = ++vistaActiva;
+  const tipos = window.Logica.TIPOS_ACCESORIO;
+  let filtroActual = "";
+  let terminoBusqueda = "";
+  let editandoId = null;
 
-    contenedor.innerHTML = `
-      <section class="panel" aria-labelledby="cat-titulo">
-        <h2 id="cat-titulo">Registrar pieza</h2>
-        <form id="cat-form" class="formulario" novalidate>
-          <div class="grupo">
-            <label for="cat-nombre" class="etiqueta">Nombre de la pieza <span class="obligatorio">*</span></label>
-            <input id="cat-nombre" name="nombrePieza" type="text" autocomplete="off"
-                   placeholder="Ej. Anillo luna" class="campo">
-          </div>
+  contenedor.innerHTML = `
+  <section class="panel" aria-labelledby="cat-titulo">
+  <h2 id="cat-titulo">Registrar pieza</h2>
+  <form id="cat-form" class="formulario" novalidate>
+  <div class="grupo">
+  <label for="cat-nombre" class="etiqueta">Nombre de la pieza <span class="obligatorio">*</span></label>
+  <input id="cat-nombre" name="nombrePieza" type="text" autocomplete="off"
+  placeholder="Ej. Anillo luna" class="campo">
+  </div>
 
-          <div class="grupo fila-doble">
-            <div>
-              <label for="cat-tipo" class="etiqueta">Tipo <span class="obligatorio">*</span></label>
-              <select id="cat-tipo" name="tipoAccesorio" class="campo">
-                <option value="">Selecciona</option>
-                ${tipos.map((t) => '<option value="' + escapar(t) + '">' + escapar(t) + "</option>").join("")}
-              </select>
-            </div>
-            <div>
-              <label for="cat-precio" class="etiqueta">Precio (MXN) <span class="obligatorio">*</span></label>
-              <input id="cat-precio" name="precio" type="number" min="0" step="0.01" inputmode="decimal"
-                     placeholder="Ej. 350" class="campo">
-            </div>
-          </div>
+  <div class="grupo fila-doble">
+  <div>
+  <label for="cat-tipo" class="etiqueta">Tipo <span class="obligatorio">*</span></label>
+  <select id="cat-tipo" name="tipoAccesorio" class="campo">
+  <option value="">Selecciona</option>
+  ${tipos.map((t) => '<option value="' + escapar(t) + '">' + escapar(t) + "</option>").join("")}
+  </select>
+  </div>
+  <div>
+  <label for="cat-precio" class="etiqueta">Precio (MXN) <span class="obligatorio">*</span></label>
+  <input id="cat-precio" name="precio" type="number" min="0" step="0.01" inputmode="decimal"
+  placeholder="Ej. 350" class="campo">
+  </div>
+  </div>
 
-          <div class="grupo">
-            <label for="cat-descripcion" class="etiqueta">Descripción</label>
-            <textarea id="cat-descripcion" name="descripcion" rows="3" class="campo"></textarea>
-          </div>
+  <div class="grupo">
+  <label for="cat-descripcion" class="etiqueta">Descripción</label>
+  <textarea id="cat-descripcion" name="descripcion" rows="3" class="campo"></textarea>
+  </div>
 
-          <div class="grupo">
-            <label for="cat-material" class="etiqueta">Material personalizable</label>
-            <input id="cat-material" name="materialPersonalizable" type="text" autocomplete="off"
-                   placeholder="Ej. Plata 925" class="campo">
-          </div>
+  <div class="grupo">
+  <label for="cat-material" class="etiqueta">Material personalizable</label>
+  <input id="cat-material" name="materialPersonalizable" type="text" autocomplete="off"
+  placeholder="Ej. Plata 925" class="campo">
+  </div>
 
-          <p id="cat-error" role="alert" hidden class="mensaje mensaje-error"></p>
-          <p id="cat-exito" role="status" hidden class="mensaje mensaje-exito"></p>
+  <p id="cat-error" role="alert" hidden class="mensaje mensaje-error"></p>
+  <p id="cat-exito" role="status" hidden class="mensaje mensaje-exito"></p>
 
-          <div class="acciones">
-            <button type="submit" class="boton">Guardar pieza</button>
-          </div>
-        </form>
-      </section>
+  <div class="acciones">
+  <button type="button" id="cat-cancelar-edicion" class="boton boton-chico" hidden>Cancelar edición</button>
+  <button type="submit" id="cat-btn-guardar" class="boton">Guardar pieza</button>
+  </div>
+  </form>
+  </section>
 
-      <section class="panel" aria-labelledby="cat-lista-titulo">
-        <div class="encabezado-lista">
-          <h2 id="cat-lista-titulo">Piezas del catálogo</h2>
-          <span id="cat-contador" class="contador"></span>
-        </div>
-        <div id="cat-filtros" class="filtros" role="group" aria-label="Filtrar por tipo"></div>
-        <div id="cat-lista" class="lista dos-columnas"></div>
-      </section>`;
+  <section class="panel" aria-labelledby="cat-lista-titulo">
+  <div class="encabezado-lista">
+  <h2 id="cat-lista-titulo">Piezas del catálogo</h2>
+  <span id="cat-contador" class="contador"></span>
+  </div>
+  <div class="barra-busqueda">
+  <input id="cat-buscar" type="search" autocomplete="off"
+  placeholder="Buscar pieza por nombre, descripción o material..." class="campo">
+  </div>
+  <div id="cat-filtros" class="filtros" role="group" aria-label="Filtrar por tipo"></div>
+  <div id="cat-lista" class="lista dos-columnas"></div>
+  </section>`;
 
-    const form = contenedor.querySelector("#cat-form");
-    const mostrarMensaje = crearMensajero(
-      contenedor.querySelector("#cat-error"),
-      contenedor.querySelector("#cat-exito")
+  const form = contenedor.querySelector("#cat-form");
+  const mostrarMensaje = crearMensajero(
+    contenedor.querySelector("#cat-error"),
+    contenedor.querySelector("#cat-exito")
+  );
+
+  function salirModoEdicion() {
+    editandoId = null;
+    form.reset();
+    contenedor.querySelector("#cat-titulo").textContent = "Registrar pieza";
+    contenedor.querySelector("#cat-btn-guardar").textContent = "Guardar pieza";
+    contenedor.querySelector("#cat-cancelar-edicion").hidden = true;
+  }
+
+  function pintarFiltros() {
+    const opciones = [{ valor: "", etiqueta: "Todos" }].concat(
+      tipos.map((t) => ({ valor: t, etiqueta: ETIQUETA_FILTRO[t] || t }))
     );
+    contenedor.querySelector("#cat-filtros").innerHTML = opciones
+      .map(
+        (o) =>
+          '<button type="button" class="boton boton-chico" data-tipo="' + escapar(o.valor) + '"' +
+          ' aria-pressed="' + (o.valor === filtroActual) + '">' + escapar(o.etiqueta) + "</button>"
+      )
+      .join("");
+  }
 
-    function pintarFiltros() {
-      const opciones = [{ valor: "", etiqueta: "Todos" }].concat(
-        tipos.map((t) => ({ valor: t, etiqueta: ETIQUETA_FILTRO[t] || t }))
-      );
-      contenedor.querySelector("#cat-filtros").innerHTML = opciones
-        .map(
-          (o) =>
-            '<button type="button" class="boton boton-chico" data-tipo="' + escapar(o.valor) + '"' +
-            ' aria-pressed="' + (o.valor === filtroActual) + '">' + escapar(o.etiqueta) + "</button>"
-        )
-        .join("");
-    }
-
-    async function pintarLista() {
-      const lista = contenedor.querySelector("#cat-lista");
-      const contador = contenedor.querySelector("#cat-contador");
-      let todos;
-      try {
-        todos = await window.Datos.obtenerProductos();
-      } catch (error) {
-        if (mi !== vistaActiva) return;
-        contador.textContent = "";
-        lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cat-error-carga"></p>';
-        lista.querySelector("#cat-error-carga").textContent = mensajeDeError(error);
-        return;
-      }
+  async function pintarLista() {
+    const lista = contenedor.querySelector("#cat-lista");
+    const contador = contenedor.querySelector("#cat-contador");
+    let todos;
+    try {
+      todos = await window.Datos.obtenerProductos();
+    } catch (error) {
       if (mi !== vistaActiva) return;
+      contador.textContent = "";
+      lista.innerHTML = '<p class="mensaje mensaje-error" role="alert" id="cat-error-carga"></p>';
+      lista.querySelector("#cat-error-carga").textContent = mensajeDeError(error);
+      return;
+    }
+    if (mi !== vistaActiva) return;
 
-      // El filtrado es una regla: vive en logica.js
-      const productos = (filtroActual === ""
-        ? todos
-        : window.Logica.filtrarProductosPorTipo(todos, filtroActual)
-      ).slice().reverse(); // la pieza más reciente primero
+    const porTipo =
+      filtroActual === "" ? todos : window.Logica.filtrarProductosPorTipo(todos, filtroActual);
 
+    const q = normalizarBusqueda(terminoBusqueda);
+    const productos = (
+      q
+        ? porTipo.filter((pr) => {
+            const bolsa = normalizarBusqueda(
+              [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
+            );
+            return bolsa.includes(q);
+          })
+        : porTipo
+    )
+      .slice()
+      .reverse();
+
+    if ((q || filtroActual !== "") && todos.length > 0) {
+      contador.textContent = productos.length + " de " + todos.length;
+    } else {
       contador.textContent = productos.length === 1 ? "1 pieza" : productos.length + " piezas";
-
-      if (productos.length === 0) {
-        lista.innerHTML =
-          '<p class="vacio">' +
-          (todos.length === 0
-            ? "El catálogo está vacío. Registra la primera pieza."
-            : "No hay piezas de este tipo todavía.") +
-          "</p>";
-        return;
-      }
-
-      lista.innerHTML = productos
-        .map(
-          (pr) => `
-            <article class="ficha">
-              <h3>${escapar(pr.nombrePieza)}</h3>
-              <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
-              <p class="datos"><span class="dato">${escapar(pr.tipoAccesorio)}</span></p>
-              ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
-              ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
-            </article>`
-        )
-        .join("");
     }
 
-    contenedor.querySelector("#cat-filtros").addEventListener("click", function (evento) {
-      const boton = evento.target.closest("button[data-tipo]");
-      if (!boton) return;
-      filtroActual = boton.getAttribute("data-tipo");
-      pintarFiltros();
-      pintarLista();
-    });
+    if (productos.length === 0) {
+      lista.innerHTML =
+        '<p class="vacio">' +
+        (todos.length === 0
+          ? "El catálogo está vacío. Registra la primera pieza."
+          : "No hay piezas que coincidan con el filtro o búsqueda.") +
+        "</p>";
+      return;
+    }
 
-    form.addEventListener("submit", async function (evento) {
-      evento.preventDefault();
+    lista.innerHTML = productos
+      .map(
+        (pr) => `
+        <article class="ficha">
+        <h3>${escapar(pr.nombrePieza)}</h3>
+        <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
+        <p class="datos"><span class="dato">${escapar(pr.tipoAccesorio)}</span></p>
+        ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
+        ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
+        <div class="acciones">
+          <button type="button" class="boton boton-chico" data-editar-producto="${pr.idProducto}">Editar</button>
+          <button type="button" class="boton boton-chico" data-eliminar-producto="${pr.idProducto}">Eliminar</button>
+        </div>
+        </article>`
+      )
+      .join("");
+  }
 
-      const f = new FormData(form);
-      const producto = {
-        nombrePieza: String(f.get("nombrePieza") || "").trim(),
-        tipoAccesorio: String(f.get("tipoAccesorio") || ""),
-        precio: String(f.get("precio") || "").trim(),
-        descripcion: String(f.get("descripcion") || "").trim(),
-        materialPersonalizable: String(f.get("materialPersonalizable") || "").trim(),
-      };
+  contenedor.querySelector("#cat-buscar").addEventListener("input", function (evento) {
+    terminoBusqueda = evento.target.value;
+    pintarLista();
+  });
 
-      // La regla vive en logica.js; aquí solo se muestra el resultado.
-      const resultado = window.Logica.validarProducto(producto);
-      if (!resultado.valida) {
-        mostrarMensaje(contenedor.querySelector("#cat-error"), resultado.mensaje);
-        let campo = "#cat-precio";
-        if (producto.nombrePieza === "") campo = "#cat-nombre";
-        else if (!tipos.includes(producto.tipoAccesorio)) campo = "#cat-tipo";
-        contenedor.querySelector(campo).focus();
-        return;
-      }
-
-      // El guardado vive en datos.js (o datos-supabase.js).
-      bloquearEnvio(form, true);
-      try {
-        await window.Datos.guardarProducto({ ...producto, precio: Number(producto.precio) });
-      } catch (error) {
-        bloquearEnvio(form, false);
-        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
-        return;
-      }
-      bloquearEnvio(form, false);
-      if (mi !== vistaActiva) return;
-      form.reset();
-      // Si el filtro activo ocultaría la pieza recién guardada, se muestran todas.
-      if (filtroActual !== "" && filtroActual !== producto.tipoAccesorio) filtroActual = "";
-      mostrarMensaje(contenedor.querySelector("#cat-exito"), "Pieza guardada: " + producto.nombrePieza + ".");
-      pintarFiltros();
-      await pintarLista();
-      if (mi !== vistaActiva) return;
-      contenedor.querySelector("#cat-nombre").focus();
-    });
-
+  contenedor.querySelector("#cat-filtros").addEventListener("click", function (evento) {
+    const boton = evento.target.closest("button[data-tipo]");
+    if (!boton) return;
+    filtroActual = boton.getAttribute("data-tipo");
     pintarFiltros();
     pintarLista();
-  }
+  });
+
+  contenedor.querySelector("#cat-cancelar-edicion").addEventListener("click", function () {
+    salirModoEdicion();
+    mostrarMensaje(null, "");
+  });
+
+  contenedor.querySelector("#cat-lista").addEventListener("click", async function (evento) {
+    const btnEditar = evento.target.closest("button[data-editar-producto]");
+    if (btnEditar) {
+      const id = Number(btnEditar.getAttribute("data-editar-producto"));
+      const pieza = await window.Datos.obtenerProductoPorId(id);
+      if (!pieza || mi !== vistaActiva) return;
+
+      editandoId = id;
+      form.querySelector("#cat-nombre").value = pieza.nombrePieza;
+      form.querySelector("#cat-tipo").value = pieza.tipoAccesorio;
+      form.querySelector("#cat-precio").value = pieza.precio;
+      form.querySelector("#cat-descripcion").value = pieza.descripcion || "";
+      form.querySelector("#cat-material").value = pieza.materialPersonalizable || "";
+
+      contenedor.querySelector("#cat-titulo").textContent = "Editar pieza #" + id;
+      contenedor.querySelector("#cat-btn-guardar").textContent = "Actualizar pieza";
+      contenedor.querySelector("#cat-cancelar-edicion").hidden = false;
+      mostrarMensaje(null, "");
+      form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      form.querySelector("#cat-nombre").focus();
+      return;
+    }
+
+    const btnEliminar = evento.target.closest("button[data-eliminar-producto]");
+    if (btnEliminar) {
+      const id = Number(btnEliminar.getAttribute("data-eliminar-producto"));
+      if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo?")) return;
+
+      btnEliminar.disabled = true;
+      try {
+        await window.Datos.eliminarProducto(id);
+        if (mi !== vistaActiva) return;
+        if (editandoId === id) salirModoEdicion();
+        mostrarMensaje(contenedor.querySelector("#cat-exito"), "Pieza eliminada del catálogo.");
+        await pintarLista();
+      } catch (error) {
+        btnEliminar.disabled = false;
+        if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+      }
+    }
+  });
+
+  form.addEventListener("submit", async function (evento) {
+    evento.preventDefault();
+
+    const f = new FormData(form);
+    const producto = {
+      nombrePieza: String(f.get("nombrePieza") || "").trim(),
+      tipoAccesorio: String(f.get("tipoAccesorio") || ""),
+      precio: String(f.get("precio") || "").trim(),
+      descripcion: String(f.get("descripcion") || "").trim(),
+      materialPersonalizable: String(f.get("materialPersonalizable") || "").trim(),
+    };
+
+    const resultado = window.Logica.validarProducto(producto);
+    if (!resultado.valida) {
+      mostrarMensaje(contenedor.querySelector("#cat-error"), resultado.mensaje);
+      let campo = "#cat-precio";
+      if (producto.nombrePieza === "") campo = "#cat-nombre";
+      else if (!tipos.includes(producto.tipoAccesorio)) campo = "#cat-tipo";
+      contenedor.querySelector(campo).focus();
+      return;
+    }
+
+    const eraEdicion = editandoId !== null;
+    bloquearEnvio(form, true);
+    try {
+      if (eraEdicion) {
+        await window.Datos.actualizarProducto({
+          ...producto,
+          idProducto: editandoId,
+          precio: Number(producto.precio),
+        });
+      } else {
+        await window.Datos.guardarProducto({ ...producto, precio: Number(producto.precio) });
+      }
+    } catch (error) {
+      bloquearEnvio(form, false);
+      if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
+      return;
+    }
+    bloquearEnvio(form, false);
+    if (mi !== vistaActiva) return;
+
+    salirModoEdicion();
+    if (filtroActual !== "" && filtroActual !== producto.tipoAccesorio) filtroActual = "";
+    mostrarMensaje(
+      contenedor.querySelector("#cat-exito"),
+      (eraEdicion ? "Pieza actualizada: " : "Pieza guardada: ") + producto.nombrePieza + "."
+    );
+    pintarFiltros();
+    await pintarLista();
+    if (mi !== vistaActiva) return;
+    contenedor.querySelector("#cat-nombre").focus();
+  });
+
+  pintarFiltros();
+  pintarLista();
+}
 
   // ==================================================================
   // PANTALLA: NUEVO PEDIDO (Tarea 6 · RF3 · RN-04, RN-06)
