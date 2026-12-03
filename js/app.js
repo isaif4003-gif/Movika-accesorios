@@ -1,10 +1,18 @@
 /**
- * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas y Vitrina Pública)
+ * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas y Vitrina Pandora Parallax)
  */
 (function () {
   "use strict";
 
   const WHATSAPP_VITRINA = "525531190259";
+
+  const FOTOS_JOYERIA = {
+    Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=1200&q=80",
+    Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&q=80",
+    Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=1200&q=80",
+    Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=1200&q=80",
+    General: "https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=1200&q=80",
+  };
 
   // ------------------------------------------------------------------
   // Utilidades de interfaz
@@ -79,7 +87,7 @@
   }
 
   // ==================================================================
-  // FASE 4: VITRINA PÚBLICA (?vitrina) — Catálogo y Cotización WhatsApp
+  // FASE 4: VITRINA PÚBLICA (?vitrina) — Parallax Estilo Pandora + WhatsApp
   // ==================================================================
 
   const TEMA_POR_TIPO = {
@@ -90,6 +98,37 @@
     Pulsera: "rosa",
   };
 
+  const CAPITULOS_LOOKBOOK = [
+    {
+      tipo: "Anillo",
+      num: "01 · PROMESAS Y DETALLES",
+      titulo: "Anillos con brillo propio",
+      texto: "Diseños delicados y piezas simbólicas elaboradas a tu talla en Plata 925 y acabados finos.",
+      foto: FOTOS_JOYERIA.Anillo,
+    },
+    {
+      tipo: "Collar",
+      num: "02 · ESENCIA ATEMPORAL",
+      titulo: "Collares y dijes personalizados",
+      texto: "Iniciales, medallas y cadenas ligeras pensadas para acompañarte todos los días o regalar.",
+      foto: FOTOS_JOYERIA.Collar,
+    },
+    {
+      tipo: "Aretes",
+      num: "03 · LUZ EN CADA ÁNGULO",
+      titulo: "Aretes y broqueles sutiles",
+      texto: "Siluetas minimalistas y destellos discretos que iluminan cualquier ocasión especial.",
+      foto: FOTOS_JOYERIA.Aretes,
+    },
+    {
+      tipo: "Pulsera",
+      num: "04 · HISTORIA EN TU MUÑECA",
+      titulo: "Pulseras y brazaletes a medida",
+      texto: "Piezas ajustables y combinables con grabados o dijes seleccionados especialmente para ti.",
+      foto: FOTOS_JOYERIA.Pulsera,
+    },
+  ];
+
   async function mostrarVitrina(contenedor) {
     const mi = ++vistaActiva;
     document.body.classList.add("modo-vitrina");
@@ -99,6 +138,7 @@
     let filtroActual = "";
     let terminoBusqueda = "";
     let productosCache = [];
+    let capituloActivo = 0;
 
     contenedor.innerHTML = `
       <header class="vitrina-header">
@@ -107,29 +147,70 @@
           <span class="vitrina-sub">ATELIER DE JOYERÍA · COLECCIÓN EN VIVO</span>
         </div>
         <div class="acciones" style="margin:0;">
-          <a class="boton boton-chico" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
+          <a class="boton boton-chico" href="#vit-catalogo">Explorar piezas</a>
+          <a class="boton" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
             "Hola Movika Accesorios, me gustaría información sobre sus piezas disponibles."
-          )}" target="_blank" rel="noopener">Contacto WhatsApp &nearr;</a>
+          )}" target="_blank" rel="noopener">Cotizar por WhatsApp &nearr;</a>
         </div>
       </header>
 
-      <section class="escaparate-hero" aria-label="Colección destacada">
-        <div class="escaparate-texto">
+      <section class="pandora-hero" id="pandora-hero" aria-label="Colección destacada">
+        <div class="pandora-hero-bg" id="pandora-hero-bg" aria-hidden="true"></div>
+        <div class="pandora-hero-velo" aria-hidden="true"></div>
+
+        <div class="pandora-hero-contenido">
           <span class="eyebrow"><span class="pulso-aqua"></span> PIEZAS ARTESANALES Y PERSONALIZABLES</span>
           <h2 class="escaparate-titulo">Detalles eternos hechos a tu medida.</h2>
           <p class="escaparate-desc">
-            Explora nuestra colección actual. Selecciona cualquier pieza para consultar disponibilidad, tallas o personalización directa por WhatsApp.
+            Desliza para descubrir nuestras líneas de joyería. Cada pieza puede personalizarse y cotizarse al instante por WhatsApp.
           </p>
           <div id="vit-filtros" class="escaparate-controles" role="group" aria-label="Categorías"></div>
         </div>
 
-        <div class="visor-joya-marco">
+        <div class="pandora-hero-visor">
           <canvas id="visor-joya-canvas" aria-label="Gema 3D interactiva"></canvas>
           <span class="visor-pie-nota">Arrastra o toca la gema · Cambia de tono según categoría</span>
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="vit-cat-titulo">
+      <section class="pandora-lookbook" id="pandora-lookbook" aria-label="Inspiración por categoría">
+        <div class="lookbook-visual-sticky">
+          ${CAPITULOS_LOOKBOOK.map(
+            (cap, idx) =>
+              '<img src="' + escapar(cap.foto) + '" alt="' + escapar(cap.titulo) + '"' +
+              ' class="lookbook-foto ' + (idx === 0 ? "activa" : "") + '" data-lookbook-img="' + idx + '">'
+          ).join("")}
+          <div class="lookbook-etiqueta-flotante">
+            <div>
+              <span id="lb-tag-num">${CAPITULOS_LOOKBOOK[0].num}</span>
+              <strong id="lb-tag-titulo">${CAPITULOS_LOOKBOOK[0].titulo}</strong>
+            </div>
+            <button type="button" class="boton boton-chico" id="lb-btn-ver">Ver línea &darr;</button>
+          </div>
+        </div>
+
+        <div class="lookbook-capitulos">
+          <div class="lookbook-intro">
+            <h2>Explora cada colección al deslizar</h2>
+            <p>Baja con tu ratón para recorrer nuestras cuatro líneas o pulsa una tarjeta para filtrar el catálogo.</p>
+          </div>
+
+          ${CAPITULOS_LOOKBOOK.map(
+            (cap, idx) => `
+            <article class="lookbook-paso ${idx === 0 ? "activo" : ""}" data-lookbook-paso="${idx}" data-tipo="${escapar(cap.tipo)}">
+              <div class="lookbook-paso-top">
+                <span class="lookbook-num">${escapar(cap.num)}</span>
+                <span class="joya-tipo">${escapar(cap.tipo)}</span>
+              </div>
+              <h3>${escapar(cap.titulo)}</h3>
+              <p>${escapar(cap.texto)}</p>
+              <span class="boton boton-chico">Filtrar ${escapar(ETIQUETA_FILTRO[cap.tipo] || cap.tipo)} &rarr;</span>
+            </article>`
+          ).join("")}
+        </div>
+      </section>
+
+      <section class="panel" id="vit-catalogo" aria-labelledby="vit-cat-titulo">
         <div class="encabezado-lista">
           <h2 id="vit-cat-titulo">Piezas disponibles</h2>
           <span id="vit-contador" class="contador"></span>
@@ -146,6 +227,81 @@
     if (visor && window.UI && window.UI.montarJoyaEnCanvas) {
       window.UI.montarJoyaEnCanvas(visor, { mini: false, tema: "aqua" });
     }
+
+    function activarCapituloLookbook(indice) {
+      if (indice === capituloActivo || !CAPITULOS_LOOKBOOK[indice]) return;
+      capituloActivo = indice;
+      const cap = CAPITULOS_LOOKBOOK[indice];
+
+      contenedor.querySelectorAll("[data-lookbook-img]").forEach((img, idx) => {
+        img.classList.toggle("activa", idx === indice);
+      });
+      contenedor.querySelectorAll("[data-lookbook-paso]").forEach((paso, idx) => {
+        paso.classList.toggle("activo", idx === indice);
+      });
+
+      const tagNum = contenedor.querySelector("#lb-tag-num");
+      const tagTitulo = contenedor.querySelector("#lb-tag-titulo");
+      if (tagNum) tagNum.textContent = cap.num;
+      if (tagTitulo) tagTitulo.textContent = cap.titulo;
+      reaccionar("rotar", { tema: TEMA_POR_TIPO[cap.tipo] || "aqua" });
+    }
+
+    // Motor suave de movimiento Parallax al bajar con el ratón
+    let tickingScroll = false;
+    function actualizarParallaxAlBajar() {
+      tickingScroll = false;
+      if (mi !== vistaActiva) return;
+
+      const hero = document.getElementById("pandora-hero");
+      const heroBg = document.getElementById("pandora-hero-bg");
+      if (hero && heroBg) {
+        const rect = hero.getBoundingClientRect();
+        const desplazamiento = Math.max(-180, Math.min(180, -rect.top * 0.34));
+        heroBg.style.transform = "translate3d(0, " + desplazamiento.toFixed(1) + "px, 0) scale(1.08)";
+      }
+
+      // Detectar qué capítulo del lookbook está en el centro de la pantalla al hacer scroll
+      const pasos = contenedor.querySelectorAll("[data-lookbook-paso]");
+      const centroPantalla = window.innerHeight * 0.48;
+      let mejorIdx = capituloActivo;
+      let menorDistancia = Infinity;
+
+      pasos.forEach((paso, idx) => {
+        const r = paso.getBoundingClientRect();
+        if (r.bottom > 80 && r.top < window.innerHeight - 80) {
+          const centroPaso = r.top + r.height * 0.5;
+          const dist = Math.abs(centroPaso - centroPantalla);
+          if (dist < menorDistancia) {
+            menorDistancia = dist;
+            mejorIdx = idx;
+          }
+        }
+      });
+
+      if (mejorIdx !== capituloActivo) {
+        activarCapituloLookbook(mejorIdx);
+      }
+
+      // Parallax vertical sutil en la fotografía sticky activa
+      const fotoActiva = contenedor.querySelector(".lookbook-foto.activa");
+      const lookbook = document.getElementById("pandora-lookbook");
+      if (fotoActiva && lookbook) {
+        const rl = lookbook.getBoundingClientRect();
+        const progreso = Math.max(-1, Math.min(1, rl.top / window.innerHeight));
+        fotoActiva.style.transform = "translate3d(0, " + (progreso * 22).toFixed(1) + "px, 0) scale(1.04)";
+      }
+    }
+
+    function alHacerScroll() {
+      if (!tickingScroll) {
+        tickingScroll = true;
+        requestAnimationFrame(actualizarParallaxAlBajar);
+      }
+    }
+
+    window.addEventListener("scroll", alHacerScroll, { passive: true });
+    actualizarParallaxAlBajar();
 
     function pintarFiltros() {
       const opciones = [{ valor: "", etiqueta: "Todas las piezas" }].concat(
@@ -194,6 +350,7 @@
 
       lista.innerHTML = visibles
         .map((pr) => {
+          const foto = FOTOS_JOYERIA[pr.tipoAccesorio] || FOTOS_JOYERIA.General;
           const mensaje = [
             "Hola Movika Accesorios, me interesa cotizar esta pieza del catálogo:",
             "",
@@ -211,32 +368,60 @@
 
           return `
             <article class="joya-card">
-              <div>
-                <div class="joya-top">
-                  <span class="joya-tipo">${escapar(pr.tipoAccesorio)}</span>
-                  ${pr.materialPersonalizable ? '<span class="joya-material">' + escapar(pr.materialPersonalizable) + "</span>" : ""}
-                </div>
-                <h3 class="joya-nombre">${escapar(pr.nombrePieza)}</h3>
-                ${pr.descripcion ? '<p class="joya-desc">' + escapar(pr.descripcion) + "</p>" : ""}
+              <div class="joya-media">
+                <img src="${escapar(foto)}" alt="${escapar(pr.nombrePieza)}" loading="lazy">
               </div>
-              <div class="joya-pie">
-                <span class="joya-precio">${escapar(formatoPesos.format(pr.precio))}</span>
-                <a class="boton boton-chico" data-cotizar="1" href="${urlWa}" target="_blank" rel="noopener">
-                  Cotizar por WhatsApp
-                </a>
+              <div class="joya-cuerpo">
+                <div>
+                  <div class="joya-top">
+                    <span class="joya-tipo">${escapar(pr.tipoAccesorio)}</span>
+                    ${pr.materialPersonalizable ? '<span class="joya-material">' + escapar(pr.materialPersonalizable) + "</span>" : ""}
+                  </div>
+                  <h3 class="joya-nombre">${escapar(pr.nombrePieza)}</h3>
+                  ${pr.descripcion ? '<p class="joya-desc">' + escapar(pr.descripcion) + "</p>" : ""}
+                </div>
+                <div class="joya-pie">
+                  <span class="joya-precio">${escapar(formatoPesos.format(pr.precio))}</span>
+                  <a class="boton boton-chico" data-cotizar="1" href="${urlWa}" target="_blank" rel="noopener">
+                    Cotizar por WhatsApp
+                  </a>
+                </div>
               </div>
             </article>`;
         })
         .join("");
     }
 
-    contenedor.querySelector("#vit-filtros").addEventListener("click", function (evento) {
-      const btn = evento.target.closest("button[data-vit-tipo]");
-      if (!btn) return;
-      filtroActual = btn.getAttribute("data-vit-tipo");
+    function seleccionarCategoriaVitrina(tipo, desplazarse) {
+      filtroActual = tipo;
       reaccionar("rotar", { tema: TEMA_POR_TIPO[filtroActual] || "aqua" });
       pintarFiltros();
       pintarProductos();
+      if (desplazarse) {
+        const secCatalogo = document.getElementById("vit-catalogo");
+        if (secCatalogo) secCatalogo.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    contenedor.querySelector("#vit-filtros").addEventListener("click", function (evento) {
+      const btn = evento.target.closest("button[data-vit-tipo]");
+      if (!btn) return;
+      seleccionarCategoriaVitrina(btn.getAttribute("data-vit-tipo"), true);
+    });
+
+    contenedor.querySelector("#pandora-lookbook").addEventListener("click", function (evento) {
+      const btnVer = evento.target.closest("#lb-btn-ver");
+      if (btnVer) {
+        const cap = CAPITULOS_LOOKBOOK[capituloActivo];
+        seleccionarCategoriaVitrina(cap ? cap.tipo : "", true);
+        return;
+      }
+      const paso = evento.target.closest("[data-lookbook-paso]");
+      if (paso) {
+        const idx = Number(paso.getAttribute("data-lookbook-paso"));
+        activarCapituloLookbook(idx);
+        seleccionarCategoriaVitrina(paso.getAttribute("data-tipo") || "", true);
+      }
     });
 
     contenedor.querySelector("#vit-buscar").addEventListener("input", function (evento) {
