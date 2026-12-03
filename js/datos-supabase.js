@@ -1,17 +1,5 @@
 /**
  * datos-supabase.js — Capa de DATOS en la nube (Supabase) · Movika Accesorios
- *
- * Tiene las MISMAS funciones que datos.js (guardarCliente, obtenerClientes, guardarPedido...),
- * pero todas son asíncronas: devuelven una promesa y hay que usarlas con `await`.
- * Las pantallas ya las usan con `await`, por eso funcionan igual con datos.js (local) y con este archivo.
- *
- * Qué hace al cargar:
- *  - Si config.js trae la URL y la clave de Supabase, reemplaza window.Datos por la versión en la nube.
- *  - Si no, no hace nada y la página sigue en modo local con datos.js.
- *
- * REGLA DE DISEÑO: aquí solo se guardan y leen datos. Las reglas (validar, calcular el total,
- * cambiar de estado) siguen viviendo en logica.js. La base de datos repite las más importantes
- * como segunda línea de defensa (ver supabase/esquema.sql).
  */
 (function (global) {
   "use strict";
@@ -99,7 +87,6 @@
   // Fábrica: recibe el cliente de Supabase y devuelve el objeto Datos
   // ------------------------------------------------------------------
   function crearDatosNube(cliente) {
-    // Espera la respuesta; si trae error, lo traduce y lo lanza.
     async function esperar(consulta) {
       let respuesta;
       try {
@@ -142,15 +129,20 @@
     }
 
     async function eliminarCliente(id) {
-  const pedidos = await esperar(
-    cliente.from("pedidos").select("id").eq("id_cliente", Number(id)).limit(1)
-  );
-  if (pedidos && pedidos.length > 0) {
-    throw new Error("No se puede eliminar este cliente porque ya tiene pedidos registrados.");
-  }
-  await esperar(cliente.from("clientes").delete().eq("id", Number(id)));
-  return true;
-}
+      const activos = await esperar(
+        cliente
+          .from("pedidos")
+          .select("id")
+          .eq("id_cliente", Number(id))
+          .in("estado", [ESTADOS.PENDIENTE, ESTADOS.EN_PROCESO])
+          .limit(1)
+      );
+      if (activos && activos.length > 0) {
+        throw new Error("No se puede eliminar este cliente porque tiene pedidos pendientes o en proceso.");
+      }
+      await esperar(cliente.from("clientes").delete().eq("id", Number(id)));
+      return true;
+    }
 
     // ---- Productos (RF2) ----
     async function guardarProducto(d) {
@@ -180,35 +172,30 @@
       const fila = await esperar(cliente.from("productos").select("*").eq("id", Number(id)).maybeSingle());
       return fila ? aProducto(fila) : null;
     }
-    async function actualizarProducto(d) {
-    const x = d || {};
-    const fila = await esperar(
-      cliente
-        .from("productos")
-        .update({
-          nombre_pieza: x.nombrePieza ?? "",
-          tipo_accesorio: x.tipoAccesorio ?? "",
-          precio: Number(x.precio),
-          descripcion: x.descripcion ?? "",
-          material_personalizable: x.materialPersonalizable ?? "",
-        })
-        .eq("id", Number(x.idProducto))
-        .select()
-        .single()
-    );
-    return aProducto(fila);
-  }
 
-  async function eliminarProducto(id) {
-    const partidas = await esperar(
-      cliente.from("partidas_pedido").select("id").eq("id_producto", Number(id)).limit(1)
-    );
-    if (partidas && partidas.length > 0) {
-      throw new Error("No se puede eliminar esta pieza porque ya forma parte de un pedido.");
+    async function actualizarProducto(d) {
+      const x = d || {};
+      const fila = await esperar(
+        cliente
+          .from("productos")
+          .update({
+            nombre_pieza: x.nombrePieza ?? "",
+            tipo_accesorio: x.tipoAccesorio ?? "",
+            precio: Number(x.precio),
+            descripcion: x.descripcion ?? "",
+            material_personalizable: x.materialPersonalizable ?? "",
+          })
+          .eq("id", Number(x.idProducto))
+          .select()
+          .single()
+      );
+      return aProducto(fila);
     }
-    await esperar(cliente.from("productos").delete().eq("id", Number(id)));
-    return true;
-  }
+
+    async function eliminarProducto(id) {
+      await esperar(cliente.from("productos").delete().eq("id", Number(id)));
+      return true;
+    }
 
     // ---- Pedidos (RF3, RF4, RF5) ----
     async function obtenerPedidos() {
@@ -228,8 +215,6 @@
       return (filas || []).map(aPartida);
     }
 
-    // Guarda el pedido y sus partidas en UNA sola operación (todo o nada) con la función crear_pedido.
-    // El total llega ya calculado desde logica.js y queda congelado.
     async function guardarPedido(datosPedido, partidas) {
       const d = datosPedido || {};
       const nuevoId = await esperar(
@@ -254,9 +239,6 @@
       return obtenerPedidoPorId(nuevoId);
     }
 
-    // Guarda los cambios de estado, motivo de cancelación y fecha de compromiso (lo demás no se puede cambiar).
-    // condiciones.estadoAnterior protege cuando dos personas editan el mismo pedido a la vez:
-    // si el estado ya cambió, no se pisa y se avisa.
     async function actualizarPedido(pedido, condiciones) {
       const p = pedido || {};
       const cambios = {};
@@ -293,7 +275,7 @@
   const API = { crearDatosNube, traducirError };
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = API; // Node (pruebas)
+    module.exports = API;
   } else {
     global.DatosNube = API;
     const cfg = global.MOVIKA_CONFIG || {};
@@ -302,7 +284,6 @@
         global.clienteSupabase = global.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
         global.Datos = crearDatosNube(global.clienteSupabase);
       } else {
-        // Hay configuración, pero la librería de Supabase no cargó: no se cae a modo local en silencio.
         global.Datos = null;
         global.ERROR_NUBE = "No se pudo cargar la librería de Supabase. Revisa tu conexión a internet y recarga la página.";
       }
