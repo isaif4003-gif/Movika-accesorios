@@ -16,95 +16,58 @@
         align-items: center;
         justify-content: center;
         padding: 20px;
-        background: radial-gradient(circle at 50% 45%, rgba(0, 170, 233, 0.08), rgba(5, 8, 15, 0.72) 70%);
-        backdrop-filter: blur(5px);
-        -webkit-backdrop-filter: blur(5px);
+        background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f5f1e8 100%);
         font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-        color: #f4f5f7;
+        color: #141414;
       }
 
       .mvk-auth-tarjeta {
         position: relative;
         width: 100%;
         max-width: 410px;
-        padding: 32px 28px 26px;
+        padding: 34px 30px 28px;
         border-radius: 16px;
-        background: rgba(10, 15, 26, 0.84);
-        border: 1px solid rgba(0, 170, 233, 0.34);
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 36px rgba(0, 170, 233, 0.14);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        animation: mvkAuthEntrada 0.35s ease-out;
+        background: #ffffff;
+        border: 1px solid #e7e2d8;
+        box-shadow: 0 22px 54px rgba(20, 20, 20, 0.08);
+        animation: mvkAuthEntrada 0.4s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       @keyframes mvkAuthEntrada {
-        from { opacity: 0; transform: translateY(12px) scale(0.98); }
-        to { opacity: 1; transform: translateY(0) scale(1); }
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
       }
 
-      .mvk-auth-esquina {
-        position: absolute;
-        width: 10px;
-        height: 10px;
-        border-color: #00aae9;
-        border-style: solid;
-        pointer-events: none;
-      }
-      .mvk-auth-esquina.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 16px; }
-      .mvk-auth-esquina.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; border-top-right-radius: 16px; }
-      .mvk-auth-esquina.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; border-bottom-left-radius: 16px; }
-      .mvk-auth-esquina.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 16px; }
-
-      .mvk-auth-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 5px 11px;
-        border-radius: 999px;
-        background: rgba(0, 170, 233, 0.12);
-        border: 1px solid rgba(0, 170, 233, 0.3);
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        letter-spacing: 0.08em;
-        color: #7dd3fc;
-        margin-bottom: 14px;
+      .mvk-auth-joya-box {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 6px;
       }
 
-      .mvk-auth-pulso {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #00aae9;
-        box-shadow: 0 0 10px #00aae9;
+      #mvk-login-joya {
+        width: 78px;
+        height: 78px;
+        cursor: pointer;
       }
 
       .mvk-auth-marca {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+        text-align: center;
         margin: 0 0 4px;
-        font-family: "Space Grotesk", sans-serif;
-        font-size: 28px;
+        font-family: "Cormorant Garamond", Georgia, serif;
+        font-size: 2.25rem;
         font-weight: 700;
-        letter-spacing: 0.06em;
-        color: #ffffff;
-      }
-
-      .mvk-auth-ver {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 3px 7px;
-        border-radius: 6px;
-        background: rgba(0, 170, 233, 0.18);
-        border: 1px solid rgba(0, 170, 233, 0.4);
-        color: #38bdf8;
+        letter-spacing: 0.16em;
+        color: #141414;
+        line-height: 1.05;
       }
 
       .mvk-auth-sub {
-        margin: 0 0 22px;
-        font-size: 13px;
-        color: #94a3b8;
+        text-align: center;
+        margin: 0 0 24px;
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8a837c;
       }
 
       .mvk-auth-grupo {
@@ -114,11 +77,11 @@
       .mvk-auth-label {
         display: block;
         margin-bottom: 6px;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        letter-spacing: 0.06em;
+        font-size: 0.76rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
-        color: #cbd5e1;
+        color: #141414;
       }
 
       .mvk-auth-input-wrap {
@@ -131,19 +94,20 @@
         width: 100%;
         box-sizing: border-box;
         padding: 11px 14px;
-        border-radius: 10px;
-        border: 1px solid rgba(148, 163, 184, 0.24);
-        background: rgba(15, 23, 42, 0.85);
-        color: #f8fafc;
+        border-radius: 8px;
+        border: 1px solid #d6cfc2;
+        background: #faf9f6;
+        color: #141414;
         font-family: inherit;
-        font-size: 14px;
+        font-size: 0.92rem;
         outline: none;
-        transition: border-color 0.2s, box-shadow 0.2s;
+        transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
       }
 
       .mvk-auth-input:focus {
-        border-color: #00aae9;
-        box-shadow: 0 0 0 3px rgba(0, 170, 233, 0.2);
+        background: #ffffff;
+        border-color: #0abab5;
+        box-shadow: 0 0 0 3px rgba(10, 186, 181, 0.14);
       }
 
       .mvk-auth-ver-pass {
@@ -151,76 +115,76 @@
         right: 10px;
         background: transparent;
         border: none;
-        color: #94a3b8;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
+        color: #57534e;
+        font-size: 0.76rem;
+        font-weight: 600;
         cursor: pointer;
         padding: 4px 6px;
       }
 
       .mvk-auth-ver-pass:hover {
-        color: #38bdf8;
+        color: #089691;
       }
 
       .mvk-auth-error {
         margin: 0 0 14px;
         padding: 10px 12px;
-        border-radius: 9px;
-        background: rgba(239, 68, 68, 0.14);
-        border: 1px solid rgba(239, 68, 68, 0.42);
-        color: #fecaca;
-        font-size: 13px;
+        border-radius: 8px;
+        background: #fff1f2;
+        border: 1px solid #fecdd3;
+        color: #be123c;
+        font-size: 0.84rem;
       }
 
       .mvk-auth-btn {
         width: 100%;
         padding: 12px 16px;
-        border: none;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #00aae9, #0284c7);
+        border: 1px solid #141414;
+        border-radius: 8px;
+        background: #141414;
         color: #ffffff;
-        font-family: "Space Grotesk", sans-serif;
-        font-size: 15px;
-        font-weight: 700;
-        letter-spacing: 0.03em;
+        font-family: inherit;
+        font-size: 0.86rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
         cursor: pointer;
-        box-shadow: 0 8px 22px rgba(0, 170, 233, 0.3);
-        transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+        transition: background-color 0.22s, border-color 0.22s, transform 0.15s;
       }
 
       .mvk-auth-btn:hover:not(:disabled) {
+        background: #089691;
+        border-color: #089691;
         transform: translateY(-1px);
-        box-shadow: 0 12px 26px rgba(0, 170, 233, 0.42);
       }
 
       .mvk-auth-btn:disabled {
-        opacity: 0.6;
+        opacity: 0.55;
         cursor: not-allowed;
       }
 
       .mvk-auth-pie {
-        margin-top: 18px;
+        margin-top: 20px;
         padding-top: 12px;
-        border-top: 1px solid rgba(148, 163, 184, 0.15);
+        border-top: 1px solid #e7e2d8;
         text-align: center;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        color: #64748b;
+        font-size: 0.7rem;
+        letter-spacing: 0.1em;
+        color: #8a837c;
       }
 
       .mvk-sesion-box {
-        margin-top: 10px;
+        margin-top: 4px;
         padding-top: 10px;
-        border-top: 1px solid rgba(148, 163, 184, 0.16);
+        border-top: 1px solid #e7e2d8;
         display: flex;
         flex-direction: column;
         gap: 8px;
       }
 
       .mvk-sesion-correo {
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
-        color: #94a3b8;
+        font-size: 0.74rem;
+        color: #57534e;
         word-break: break-all;
       }
 
@@ -228,19 +192,17 @@
         width: 100%;
         padding: 8px 10px;
         border-radius: 8px;
-        border: 1px solid rgba(239, 68, 68, 0.38);
-        background: rgba(239, 68, 68, 0.12);
-        color: #fca5a5;
-        font-family: "JetBrains Mono", monospace;
-        font-size: 11px;
+        border: 1px solid #fecdd3;
+        background: #fff1f2;
+        color: #be123c;
+        font-size: 0.76rem;
         font-weight: 600;
         cursor: pointer;
-        transition: background 0.2s, border-color 0.2s;
+        transition: background-color 0.2s;
       }
 
       .mvk-sesion-salir:hover {
-        background: rgba(239, 68, 68, 0.22);
-        border-color: rgba(239, 68, 68, 0.6);
+        background: #ffe4e6;
       }
     `;
     document.head.appendChild(style);
@@ -267,20 +229,12 @@
       capa.className = "mvk-auth-capa";
       capa.innerHTML = `
         <div class="mvk-auth-tarjeta" role="dialog" aria-modal="true" aria-labelledby="mvk-login-titulo">
-          <span class="mvk-auth-esquina tl"></span>
-          <span class="mvk-auth-esquina tr"></span>
-          <span class="mvk-auth-esquina bl"></span>
-          <span class="mvk-auth-esquina br"></span>
-
-          <div class="mvk-auth-badge">
-            <span class="mvk-auth-pulso"></span>
-            <span>ATELIER // ACCESO EN VIVO</span>
+          <div class="mvk-auth-joya-box">
+            <canvas id="mvk-login-joya" width="78" height="78" aria-hidden="true"></canvas>
           </div>
 
-          <h2 id="mvk-login-titulo" class="mvk-auth-marca">
-            MOVIKA <span class="mvk-auth-ver">3D.02</span>
-          </h2>
-          <p class="mvk-auth-sub">Inicia sesión para gestionar catálogo, clientes y pedidos.</p>
+          <h2 id="mvk-login-titulo" class="mvk-auth-marca">MOVIKA</h2>
+          <p class="mvk-auth-sub">Acceso Privado · Atelier de Joyería</p>
 
           <form id="mvk-login-form" autocomplete="off" novalidate>
             <div class="mvk-auth-grupo">
@@ -300,14 +254,19 @@
 
             <p id="mvk-login-error" class="mvk-auth-error" role="alert" hidden></p>
 
-            <button type="submit" id="mvk-login-btn" class="mvk-auth-btn">Entrar al sistema</button>
+            <button type="submit" id="mvk-login-btn" class="mvk-auth-btn">Entrar al Atelier</button>
           </form>
 
-          <div class="mvk-auth-pie">MOVIKA ACCESORIOS &middot; CONEXIÓN CIFRADA</div>
+          <div class="mvk-auth-pie">MOVIKA ACCESORIOS &middot; CONEXIÓN SEGURA</div>
         </div>
       `;
 
       document.body.appendChild(capa);
+
+      const loginJoya = capa.querySelector("#mvk-login-joya");
+      if (loginJoya && global.UI && typeof global.UI.montarJoyaEnCanvas === "function") {
+        global.UI.montarJoyaEnCanvas(loginJoya, { mini: true, tema: "aqua" });
+      }
 
       const form = capa.querySelector("#mvk-login-form");
       const inputCorreo = capa.querySelector("#mvk-login-correo");
@@ -332,6 +291,7 @@
         if (!email || !password) {
           cajaError.textContent = "Escribe tu correo y contraseña.";
           cajaError.hidden = false;
+          if (global.UI && global.UI.reaccionar3D) global.UI.reaccionar3D("alerta");
           (!email ? inputCorreo : inputPass).focus();
           return;
         }
@@ -341,15 +301,15 @@
 
         try {
           const res = await cliente.auth.signInWithPassword({ email, password });
-          if (res.error) {
-            throw res.error;
-          }
+          if (res.error) throw res.error;
           capa.remove();
           alternarAppVisible(true);
+          if (global.UI && global.UI.reaccionar3D) global.UI.reaccionar3D("celebrar", { tema: "aqua" });
           resolver(res.data.session);
         } catch (err) {
           btnEntrar.disabled = false;
-          btnEntrar.textContent = "Entrar al sistema";
+          btnEntrar.textContent = "Entrar al Atelier";
+          if (global.UI && global.UI.reaccionar3D) global.UI.reaccionar3D("alerta");
           cajaError.textContent =
             err && err.message === "Invalid login credentials"
               ? "Correo o contraseña incorrectos."

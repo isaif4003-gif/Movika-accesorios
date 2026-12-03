@@ -1,9 +1,10 @@
 /**
- * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas)
- * Informática III · Grupo 1301 · Equipo 2 · Modelo Cascada
+ * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas y Vitrina Pública)
  */
 (function () {
   "use strict";
+
+  const WHATSAPP_VITRINA = "525531190259";
 
   // ------------------------------------------------------------------
   // Utilidades de interfaz
@@ -23,6 +24,12 @@
     return m ? m[3] + "/" + m[2] + "/" + m[1] : "";
   }
 
+  function reaccionar(tipo, detalle) {
+    if (window.UI && typeof window.UI.reaccionar3D === "function") {
+      window.UI.reaccionar3D(tipo, detalle);
+    }
+  }
+
   function crearMensajero(cajaError, cajaExito) {
     return function (caja, texto) {
       cajaError.hidden = true;
@@ -30,6 +37,7 @@
       if (texto) {
         caja.textContent = texto;
         caja.hidden = false;
+        if (caja === cajaError) reaccionar("alerta");
       }
     };
   }
@@ -58,10 +66,6 @@
     if (boton) boton.disabled = bloqueado;
   }
 
-  // ==================================================================
-  // PANTALLA: CLIENTES (Tarea 4 · RF1) + Buscador, WhatsApp y Eliminación
-  // ==================================================================
-
   function normalizarBusqueda(texto) {
     return String(texto || "")
       .normalize("NFD")
@@ -69,6 +73,203 @@
       .toLowerCase()
       .trim();
   }
+
+  function esModoVitrina() {
+    try {
+      return new URLSearchParams(window.location.search).has("vitrina");
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ==================================================================
+  // FASE 4: VITRINA PÚBLICA (?vitrina) — Catálogo y Cotización WhatsApp
+  // ==================================================================
+
+  const TEMA_POR_TIPO = {
+    "": "aqua",
+    Anillo: "aqua",
+    Aretes: "plata",
+    Collar: "oro",
+    Pulsera: "rosa",
+  };
+
+  async function mostrarVitrina(contenedor) {
+    const mi = ++vistaActiva;
+    document.body.classList.add("modo-vitrina");
+    document.title = "MOVIKA · Colección de Joyería";
+
+    const tipos = window.Logica.TIPOS_ACCESORIO;
+    let filtroActual = "";
+    let terminoBusqueda = "";
+    let productosCache = [];
+
+    contenedor.innerHTML = `
+      <header class="vitrina-header">
+        <div>
+          <h1 class="vitrina-marca">MOVIKA</h1>
+          <span class="vitrina-sub">ATELIER DE JOYERÍA · COLECCIÓN EN VIVO</span>
+        </div>
+        <div class="acciones" style="margin:0;">
+          <a class="boton boton-chico" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
+            "Hola Movika Accesorios, me gustaría información sobre sus piezas disponibles."
+          )}" target="_blank" rel="noopener">Contacto WhatsApp &nearr;</a>
+        </div>
+      </header>
+
+      <section class="escaparate-hero" aria-label="Colección destacada">
+        <div class="escaparate-texto">
+          <span class="eyebrow"><span class="pulso-aqua"></span> PIEZAS ARTESANALES Y PERSONALIZABLES</span>
+          <h2 class="escaparate-titulo">Detalles eternos hechos a tu medida.</h2>
+          <p class="escaparate-desc">
+            Explora nuestra colección actual. Selecciona cualquier pieza para consultar disponibilidad, tallas o personalización directa por WhatsApp.
+          </p>
+          <div id="vit-filtros" class="escaparate-controles" role="group" aria-label="Categorías"></div>
+        </div>
+
+        <div class="visor-joya-marco">
+          <canvas id="visor-joya-canvas" aria-label="Gema 3D interactiva"></canvas>
+          <span class="visor-pie-nota">Arrastra o toca la gema · Cambia de tono según categoría</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="vit-cat-titulo">
+        <div class="encabezado-lista">
+          <h2 id="vit-cat-titulo">Piezas disponibles</h2>
+          <span id="vit-contador" class="contador"></span>
+        </div>
+        <div class="barra-busqueda">
+          <input id="vit-buscar" type="search" autocomplete="off"
+                 placeholder="Buscar pieza por nombre, descripción o material (ej. Plata 925)..." class="campo">
+        </div>
+        <div id="vit-lista" class="vitrina-grid"></div>
+      </section>
+    `;
+
+    const visor = document.getElementById("visor-joya-canvas");
+    if (visor && window.UI && window.UI.montarJoyaEnCanvas) {
+      window.UI.montarJoyaEnCanvas(visor, { mini: false, tema: "aqua" });
+    }
+
+    function pintarFiltros() {
+      const opciones = [{ valor: "", etiqueta: "Todas las piezas" }].concat(
+        tipos.map((t) => ({ valor: t, etiqueta: ETIQUETA_FILTRO[t] || t }))
+      );
+      contenedor.querySelector("#vit-filtros").innerHTML = opciones
+        .map(
+          (o) =>
+            '<button type="button" class="boton boton-chico" data-vit-tipo="' + escapar(o.valor) + '"' +
+            ' aria-pressed="' + (o.valor === filtroActual) + '">' + escapar(o.etiqueta) + "</button>"
+        )
+        .join("");
+    }
+
+    function pintarProductos() {
+      const lista = contenedor.querySelector("#vit-lista");
+      const contador = contenedor.querySelector("#vit-contador");
+
+      const porTipo =
+        filtroActual === "" ? productosCache : window.Logica.filtrarProductosPorTipo(productosCache, filtroActual);
+      const q = normalizarBusqueda(terminoBusqueda);
+      const visibles = (
+        q
+          ? porTipo.filter((pr) => {
+              const bolsa = normalizarBusqueda(
+                [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
+              );
+              return bolsa.includes(q);
+            })
+          : porTipo
+      )
+        .slice()
+        .reverse();
+
+      contador.textContent = visibles.length === 1 ? "1 pieza" : visibles.length + " piezas";
+
+      if (visibles.length === 0) {
+        lista.innerHTML =
+          '<p class="vacio">' +
+          (productosCache.length === 0
+            ? "Estamos preparando nuevas piezas para la colección. Contáctanos por WhatsApp."
+            : "No encontramos piezas con ese filtro o búsqueda.") +
+          "</p>";
+        return;
+      }
+
+      lista.innerHTML = visibles
+        .map((pr) => {
+          const mensaje = [
+            "Hola Movika Accesorios, me interesa cotizar esta pieza del catálogo:",
+            "",
+            "• *Pieza:* " + pr.nombrePieza,
+            "• *Categoría:* " + pr.tipoAccesorio,
+            "• *Precio de referencia:* " + formatoPesos.format(pr.precio),
+            pr.materialPersonalizable ? "• *Material:* " + pr.materialPersonalizable : "",
+            "",
+            "¿Tienen disponibilidad o tiempos de entrega?",
+          ]
+            .filter(Boolean)
+            .join("\n");
+
+          const urlWa = "https://wa.me/" + WHATSAPP_VITRINA + "?text=" + encodeURIComponent(mensaje);
+
+          return `
+            <article class="joya-card">
+              <div>
+                <div class="joya-top">
+                  <span class="joya-tipo">${escapar(pr.tipoAccesorio)}</span>
+                  ${pr.materialPersonalizable ? '<span class="joya-material">' + escapar(pr.materialPersonalizable) + "</span>" : ""}
+                </div>
+                <h3 class="joya-nombre">${escapar(pr.nombrePieza)}</h3>
+                ${pr.descripcion ? '<p class="joya-desc">' + escapar(pr.descripcion) + "</p>" : ""}
+              </div>
+              <div class="joya-pie">
+                <span class="joya-precio">${escapar(formatoPesos.format(pr.precio))}</span>
+                <a class="boton boton-chico" data-cotizar="1" href="${urlWa}" target="_blank" rel="noopener">
+                  Cotizar por WhatsApp
+                </a>
+              </div>
+            </article>`;
+        })
+        .join("");
+    }
+
+    contenedor.querySelector("#vit-filtros").addEventListener("click", function (evento) {
+      const btn = evento.target.closest("button[data-vit-tipo]");
+      if (!btn) return;
+      filtroActual = btn.getAttribute("data-vit-tipo");
+      reaccionar("rotar", { tema: TEMA_POR_TIPO[filtroActual] || "aqua" });
+      pintarFiltros();
+      pintarProductos();
+    });
+
+    contenedor.querySelector("#vit-buscar").addEventListener("input", function (evento) {
+      terminoBusqueda = evento.target.value;
+      pintarProductos();
+    });
+
+    contenedor.querySelector("#vit-lista").addEventListener("click", function (evento) {
+      if (evento.target.closest("a[data-cotizar]")) {
+        reaccionar("celebrar");
+      }
+    });
+
+    pintarFiltros();
+
+    try {
+      productosCache = await window.Datos.obtenerProductos();
+      if (mi !== vistaActiva) return;
+      pintarProductos();
+    } catch (error) {
+      if (mi !== vistaActiva) return;
+      contenedor.querySelector("#vit-lista").innerHTML =
+        '<p class="mensaje mensaje-error" role="alert">' + escapar(mensajeDeError(error)) + "</p>";
+    }
+  }
+
+  // ==================================================================
+  // PANTALLA: CLIENTES (Tarea 4 · RF1)
+  // ==================================================================
 
   async function mostrarClientes(contenedor) {
     const mi = ++vistaActiva;
@@ -250,6 +451,7 @@
       bloquearEnvio(form, false);
       if (mi !== vistaActiva) return;
       form.reset();
+      reaccionar("celebrar");
       mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
       await pintarLista();
       if (mi !== vistaActiva) return;
@@ -278,6 +480,7 @@
 
         await window.Datos.eliminarCliente(id);
         if (mi !== vistaActiva) return;
+        reaccionar("rotar");
         mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente eliminado.");
         await pintarLista();
       } catch (error) {
@@ -360,7 +563,7 @@
     placeholder="Buscar pieza por nombre, descripción o material..." class="campo">
     </div>
     <div id="cat-filtros" class="filtros" role="group" aria-label="Filtrar por tipo"></div>
-    <div id="cat-lista" class="lista dos-columnas"></div>
+    <div id="cat-lista" class="lista"></div>
     </section>`;
 
     const form = contenedor.querySelector("#cat-form");
@@ -465,6 +668,7 @@
       const boton = evento.target.closest("button[data-tipo]");
       if (!boton) return;
       filtroActual = boton.getAttribute("data-tipo");
+      reaccionar("rotar", { tema: TEMA_POR_TIPO[filtroActual] || "aqua" });
       pintarFiltros();
       pintarLista();
     });
@@ -513,6 +717,7 @@
           await window.Datos.eliminarProducto(id);
           if (mi !== vistaActiva) return;
           if (editandoId === id) salirModoEdicion();
+          reaccionar("rotar");
           mostrarMensaje(contenedor.querySelector("#cat-exito"), "Pieza eliminada del catálogo.");
           await pintarLista();
         } catch (error) {
@@ -566,6 +771,7 @@
 
       salirModoEdicion();
       if (filtroActual !== "" && filtroActual !== producto.tipoAccesorio) filtroActual = "";
+      reaccionar("celebrar", { tema: TEMA_POR_TIPO[producto.tipoAccesorio] || "aqua" });
       mostrarMensaje(
         contenedor.querySelector("#cat-exito"),
         (eraEdicion ? "Pieza actualizada: " : "Pieza guardada: ") + producto.nombrePieza + "."
@@ -590,6 +796,7 @@
       if (alFallo) alFallo("El cliente no tiene un número de WhatsApp válido (mínimo 10 dígitos).");
       return;
     }
+    reaccionar("celebrar");
     const texto = window.Logica.generarTextoTicketWhatsApp(pedido, cliente, partidas, productos);
     const url = "https://wa.me/" + telefono + "?text=" + encodeURIComponent(texto);
     window.open(url, "_blank", "noopener");
@@ -628,27 +835,27 @@
   <meta charset="UTF-8">
   <title>Nota Pedido #${pedido.idPedido} - Movika Accesorios</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; color: #111827; margin: 0; padding: 28px; background: #f3f4f6; }
-    .hoja { max-width: 680px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    body { font-family: system-ui, -apple-system, sans-serif; color: #141414; margin: 0; padding: 28px; background: #faf9f6; }
+    .hoja { max-width: 680px; margin: 0 auto; background: #ffffff; padding: 32px; border-radius: 8px; border: 1px solid #e7e2d8; }
     .barra-imprimir { max-width: 680px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; }
-    .btn-print { background: #0284c7; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
-    .encabezado { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 20px; }
-    .marca { font-size: 22px; font-weight: 800; letter-spacing: 0.06em; margin: 0; }
-    .sub { font-size: 12px; color: #4b5563; margin-top: 2px; }
+    .btn-print { background: #141414; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .encabezado { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #141414; padding-bottom: 14px; margin-bottom: 20px; }
+    .marca { font-size: 22px; font-weight: 800; letter-spacing: 0.14em; margin: 0; }
+    .sub { font-size: 12px; color: #57534e; margin-top: 2px; }
     .folio { text-align: right; }
     .folio strong { font-size: 18px; display: block; }
     .grid-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-bottom: 22px; font-size: 14px; }
-    .grid-datos span { color: #6b7280; display: block; font-size: 12px; text-transform: uppercase; }
+    .grid-datos span { color: #8a837c; display: block; font-size: 12px; text-transform: uppercase; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 14px; }
-    th { text-align: left; border-bottom: 1px solid #9ca3af; padding: 8px 6px; font-size: 12px; text-transform: uppercase; color: #374151; }
-    td { border-bottom: 1px solid #e5e7eb; padding: 10px 6px; vertical-align: top; }
+    th { text-align: left; border-bottom: 1px solid #a8a29e; padding: 8px 6px; font-size: 12px; text-transform: uppercase; color: #57534e; }
+    td { border-bottom: 1px solid #e7e2d8; padding: 10px 6px; vertical-align: top; }
     .num { text-align: right; white-space: nowrap; }
-    .pers { font-size: 12px; color: #4b5563; margin-top: 3px; }
+    .pers { font-size: 12px; color: #57534e; margin-top: 3px; }
     .total-caja { text-align: right; font-size: 18px; font-weight: 700; margin-top: 8px; }
-    .pie { margin-top: 30px; padding-top: 12px; border-top: 1px dashed #9ca3af; font-size: 12px; color: #4b5563; text-align: center; }
+    .pie { margin-top: 30px; padding-top: 12px; border-top: 1px dashed #a8a29e; font-size: 12px; color: #57534e; text-align: center; }
     @media print {
       body { background: #fff; padding: 0; }
-      .hoja { box-shadow: none; padding: 0; max-width: 100%; }
+      .hoja { border: none; padding: 0; max-width: 100%; }
       .barra-imprimir { display: none; }
     }
   </style>
@@ -690,7 +897,7 @@
   }
 
   // ==================================================================
-  // PANTALLA: NUEVO PEDIDO (Tarea 6 · RF3 · RN-04, RN-06)
+  // PANTALLA: NUEVO PEDIDO (Tarea 6 · RF3)
   // ==================================================================
 
   async function mostrarNuevoPedido(contenedor) {
@@ -858,6 +1065,7 @@
       if (!resultado.valida) {
         errorPieza.textContent = resultado.mensaje;
         errorPieza.hidden = false;
+        reaccionar("alerta");
         (resultado.campo === "cantidad" ? cantidad : selector).focus();
         return;
       }
@@ -881,6 +1089,7 @@
         });
       }
 
+      reaccionar("rotar");
       selector.value = "";
       cantidad.value = "1";
       personalizacion.value = "";
@@ -949,6 +1158,7 @@
       partidas = [];
       form.reset();
       pintarCarrito();
+      reaccionar("celebrar", { tema: "oro" });
       mostrarMensaje(
         contenedor.querySelector("#ped-exito"),
         "Pedido #" + guardado.idPedido + " creado para " + (cliente ? cliente.nombre : "el cliente") +
@@ -975,7 +1185,7 @@
   }
 
   // ==================================================================
-  // PANTALLA: PEDIDOS — lista y DETALLE (Tareas 7 y 8 + Fase 3)
+  // PANTALLA: PEDIDOS — lista y DETALLE (Tareas 7 y 8)
   // ==================================================================
 
   const ETIQUETAS_ACCION = {
@@ -1332,7 +1542,10 @@
     const zonaFormulario = raiz.querySelector("#det-formulario");
     const mostrarMensaje = crearMensajero(cajaError, cajaExito);
 
-    if (aviso && aviso.exito) mostrarMensaje(cajaExito, aviso.exito);
+    if (aviso && aviso.exito) {
+      mostrarMensaje(cajaExito, aviso.exito);
+      reaccionar("celebrar");
+    }
 
     let ocupado = false;
     async function guardarYRefrescar(resultado) {
@@ -1458,7 +1671,7 @@
             <h2 id="met-titulo">Métricas de ventas</h2>
             <span class="contador">${pedidos.length} pedidos totales</span>
           </div>
-          <div class="lista dos-columnas">
+          <div class="lista">
             <article class="ficha">
               <h3>Ingresos cobrados</h3>
               <p class="precio">${escapar(formatoPesos.format(m.ingresosCobrados))}</p>
@@ -1559,6 +1772,18 @@
     }
     if (!window.Datos) {
       mostrarErrorGeneral("No se cargó datos.js. Revisa el orden de los scripts en index.html.");
+      return;
+    }
+
+    // Modo Vitrina Pública (?vitrina): no exige sesión ni muestra herramientas internas
+    if (esModoVitrina()) {
+      try {
+        await window.Datos.inicializarDatos();
+      } catch (error) {
+        mostrarErrorGeneral(mensajeDeError(error));
+        return;
+      }
+      await mostrarVitrina(document.getElementById("contenido"));
       return;
     }
 

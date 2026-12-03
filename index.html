@@ -3,38 +3,37 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MOVIKA // 3D.02 — Gestión de Joyería</title>
-  <meta name="robots" content="noindex, nofollow">
+  <title>MOVIKA · Atelier de Joyería</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="glitch-body">
-  <canvas id="bg-3d" aria-hidden="true"></canvas>
-  <div class="grid-overlay" aria-hidden="true"></div>
-
+<body class="boutique-body">
   <div class="app-shell">
     <aside class="barra-lateral encabezado" id="barra-lateral">
       <div class="marca-bloque">
         <div class="marca-fila">
-          <h1 class="titulo" data-text="MOVIKA" title="Volver al inicio">MOVIKA</h1>
-          <span class="version-badge">3D.02</span>
+          <div>
+            <h1 class="titulo" title="Volver al inicio">MOVIKA</h1>
+            <span class="marca-subtitulo">ATELIER DE JOYERÍA</span>
+          </div>
+          <canvas id="emblema-3d" width="52" height="52" aria-hidden="true" title="Emblema interactivo"></canvas>
         </div>
-        <span class="marca-subtitulo">ATELIER // SISTEMA EN VIVO</span>
       </div>
 
       <div class="sidebar-divisor">
-        <span>NAVEGACIÓN</span>
+        <span>COLECCIÓN Y GESTIÓN</span>
       </div>
 
       <nav id="menu" class="menu" aria-label="Navegación principal"></nav>
 
       <div class="sidebar-pie">
+        <a href="?vitrina" target="_blank" rel="noopener" class="enlace-vitrina">Ver vitrina pública &nearr;</a>
         <div class="estado-sistema">
-          <span class="pulso-cyan"></span>
+          <span class="pulso-aqua"></span>
           <div>
-            <strong>NÚCLEO OPERATIVO</strong>
+            <strong>ATELIER ACTIVO</strong>
             <span>Almacenamiento listo</span>
           </div>
         </div>
@@ -44,14 +43,15 @@
     <div class="workspace">
       <div class="topbar-movil">
         <button type="button" id="btn-menu-movil" class="boton boton-chico" aria-label="Abrir menú">&#9776; Menú</button>
-        <span class="topbar-marca">MOVIKA // 3D.02</span>
+        <span class="topbar-marca">MOVIKA</span>
+        <span class="topbar-tag">ATELIER</span>
       </div>
 
       <main id="contenido" class="contenido"></main>
 
       <footer class="suelo">
-        <span>&copy; 2026 <strong>MOVIKA ACCESORIOS</strong></span>
-        <span>INTERFAZ 3D.02 &middot; GESTIÓN DE JOYERÍA Y PEDIDOS</span>
+        <span>&copy; 2026 <strong>MOVIKA ACCESORIOS</strong> · Alta Joyería Artesanal</span>
+        <span>ATELIER DIGITAL &middot; CATÁLOGO Y PEDIDOS</span>
       </footer>
     </div>
   </div>

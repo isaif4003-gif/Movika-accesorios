@@ -36,213 +36,293 @@
   }
 
   // ------------------------------------------------------------------
-  // Escena interactiva 3D: Núcleo Diamante + Anillo Orbital de Partículas
+  // Motor 3D de Alta Joyería: Diamante Talla Brillante Facetado
   // ------------------------------------------------------------------
-  (function iniciarEscena3D() {
-    const canvas = document.getElementById("bg-3d");
-    if (!canvas || !canvas.getContext) return;
+  const PALETAS_GEMA = {
+    aqua: { base: [10, 186, 181], luz: [215, 252, 250], borde: "rgba(255,255,255,0.72)", aura: "rgba(10,186,181,0.18)" },
+    oro: { base: [204, 164, 92], luz: [255, 248, 225], borde: "rgba(255,250,235,0.78)", aura: "rgba(204,164,92,0.20)" },
+    rosa: { base: [216, 152, 138], luz: [255, 240, 236], borde: "rgba(255,245,242,0.75)", aura: "rgba(216,152,138,0.20)" },
+    plata: { base: [148, 163, 184], luz: [248, 250, 252], borde: "rgba(255,255,255,0.85)", aura: "rgba(148,163,184,0.18)" },
+    alerta: { base: [225, 29, 72], luz: [255, 228, 230], borde: "rgba(255,255,255,0.7)", aura: "rgba(225,29,72,0.18)" },
+  };
+
+  function crearInstanciaJoya3D(canvas, opciones) {
+    if (!canvas || !canvas.getContext) return null;
     const ctx = canvas.getContext("2d");
+    const opts = opciones || {};
+    const esMini = !!opts.mini;
 
-    const reduceMotion =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
+    let paletaActual = PALETAS_GEMA[opts.tema || "aqua"] || PALETAS_GEMA.aqua;
     let ancho = 0;
     let alto = 0;
-    let dpr = 1;
-    let mouseX = 0;
-    let mouseY = 0;
-    let targetX = 0;
-    let targetY = 0;
+    let anguloY = 0.4;
+    let anguloX = 0.28;
+    let velExtraY = 0;
+    let sacudida = 0;
+    let pulsoDestello = 0;
+    let arrastrando = false;
+    let ultimoX = 0;
+    let ultimoY = 0;
+    let activo = true;
 
-    function redimensionar() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      ancho = window.innerWidth;
-      alto = window.innerHeight;
-      canvas.width = ancho * dpr;
-      canvas.height = alto * dpr;
+    // Geometría de Diamante Talla Brillante (Mesa octogonal + Corona + Filetín + Pabellón)
+    const LADOS = 8;
+    const vertices = [];
+    const rMesa = 0.48;
+    const yMesa = -0.52;
+    const rFiletin = 1.0;
+    const yFiletin = -0.14;
+    const yCulet = 1.02;
+
+    // 0: centro mesa
+    vertices.push({ x: 0, y: yMesa, z: 0 });
+    // 1..8: corona superior
+    for (let i = 0; i < LADOS; i++) {
+      const a = (i / LADOS) * Math.PI * 2;
+      vertices.push({ x: Math.cos(a) * rMesa, y: yMesa, z: Math.sin(a) * rMesa });
+    }
+    // 9..16: filetín (girdle)
+    for (let i = 0; i < LADOS; i++) {
+      const a = ((i + 0.5) / LADOS) * Math.PI * 2;
+      vertices.push({ x: Math.cos(a) * rFiletin, y: yFiletin, z: Math.sin(a) * rFiletin });
+    }
+    // 17: punta inferior (culet)
+    vertices.push({ x: 0, y: yCulet, z: 0 });
+
+    const caras = [];
+    for (let i = 0; i < LADOS; i++) {
+      const sig = (i + 1) % LADOS;
+      const c1 = 1 + i;
+      const c2 = 1 + sig;
+      const g1 = 9 + i;
+      const g2 = 9 + sig;
+      // Faceta de mesa
+      caras.push([0, c1, c2]);
+      // Facetas de corona
+      caras.push([c1, g1, c2]);
+      caras.push([c2, g1, g2]);
+      // Facetas de pabellón
+      caras.push([g1, 17, g2]);
+    }
+
+    const destellos = Array.from({ length: esMini ? 6 : 16 }, function (_, idx) {
+      const a = (idx / (esMini ? 6 : 16)) * Math.PI * 2;
+      return {
+        angulo: a,
+        radio: 1.28 + (idx % 3) * 0.16,
+        y: ((idx % 5) - 2) * 0.25,
+        tam: esMini ? 1.5 : 2.2,
+      };
+    });
+
+    function ajustarTamano() {
+      const rect = canvas.getBoundingClientRect();
+      ancho = Math.max(rect.width || canvas.width || 52, 40);
+      alto = Math.max(rect.height || canvas.height || 52, 40);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(ancho * dpr);
+      canvas.height = Math.round(alto * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    redimensionar();
-    window.addEventListener("resize", redimensionar);
+    ajustarTamano();
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(ajustarTamano).observe(canvas);
+    } else {
+      window.addEventListener("resize", ajustarTamano);
+    }
 
+    canvas.addEventListener("pointerdown", function (e) {
+      arrastrando = true;
+      ultimoX = e.clientX;
+      ultimoY = e.clientY;
+    });
     window.addEventListener("pointermove", function (e) {
-      targetX = (e.clientX / Math.max(ancho, 1) - 0.5) * 1.6;
-      targetY = (e.clientY / Math.max(alto, 1) - 0.5) * 1.6;
+      if (!arrastrando) return;
+      const dx = e.clientX - ultimoX;
+      const dy = e.clientY - ultimoY;
+      ultimoX = e.clientX;
+      ultimoY = e.clientY;
+      anguloY += dx * 0.015;
+      anguloX = Math.max(-0.85, Math.min(0.85, anguloX + dy * 0.012));
+    });
+    window.addEventListener("pointerup", function () {
+      arrastrando = false;
+    });
+    canvas.addEventListener("click", function () {
+      reaccionar("celebrar");
     });
 
-    const particulas = [];
-    const totalAnillo = 150;
-    for (let i = 0; i < totalAnillo; i++) {
-      const u = (i / totalAnillo) * Math.PI * 2;
-      const v = (((i * 7) % totalAnillo) / totalAnillo) * Math.PI * 2;
-      const R = 225;
-      const r = 64 + Math.sin(u * 3) * 18;
-      particulas.push({
-        x: (R + r * Math.cos(v)) * Math.cos(u),
-        y: r * Math.sin(v) * 1.3,
-        z: (R + r * Math.cos(v)) * Math.sin(u),
-        size: i % 4 === 0 ? 2.5 : 1.5,
-        cyan: i % 3 !== 0,
-      });
-    }
-
-    for (let j = 0; j < 75; j++) {
-      particulas.push({
-        x: (Math.random() - 0.5) * 860,
-        y: (Math.random() - 0.5) * 580,
-        z: (Math.random() - 0.5) * 580,
-        size: Math.random() * 1.8 + 0.7,
-        cyan: Math.random() > 0.35,
-      });
-    }
-
-    const verticesGema = [
-      { x: 0, y: -115, z: 0 },
-      { x: 0, y: 125, z: 0 },
-      { x: 92, y: -18, z: 0 },
-      { x: 46, y: -18, z: 80 },
-      { x: -46, y: -18, z: 80 },
-      { x: -92, y: -18, z: 0 },
-      { x: -46, y: -18, z: -80 },
-      { x: 46, y: -18, z: -80 },
-    ];
-
-    const aristasGema = [
-      [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7],
-      [1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [1, 7],
-      [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 2],
-    ];
-
-    let anguloY = 0;
-    let anguloX = 0.34;
-
-    function proyectar(p, cosY, sinY, cosX, sinX, centroX, centroY) {
-      const fov = 500;
+    function rotarPunto(p, cosY, sinY, cosX, sinX) {
       const x1 = p.x * cosY - p.z * sinY;
       const z1 = p.z * cosY + p.x * sinY;
       const y2 = p.y * cosX - z1 * sinX;
       const z2 = z1 * cosX + p.y * sinX;
-      const escala = fov / (fov + z2 + 360);
-      return {
-        sx: centroX + x1 * escala,
-        sy: centroY + y2 * escala,
-        escala,
-        z: z2,
-      };
+      return { x: x1, y: y2, z: z2 };
     }
 
-    function dibujar() {
+    function dibujarEstrella(cx, cy, r, alpha) {
+      if (alpha <= 0.05) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, " + alpha.toFixed(2) + ")";
+      ctx.lineWidth = esMini ? 1 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - r, cy);
+      ctx.lineTo(cx + r, cy);
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx, cy + r);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function cuadro() {
+      if (!activo || !document.body.contains(canvas)) return;
       ctx.clearRect(0, 0, ancho, alto);
 
-      mouseX += (targetX - mouseX) * 0.055;
-      mouseY += (targetY - mouseY) * 0.055;
-
-      if (!reduceMotion) {
-        anguloY += 0.0036;
+      if (!arrastrando) {
+        anguloY += 0.008 + velExtraY;
       }
+      velExtraY *= 0.92;
+      pulsoDestello *= 0.93;
+      sacudida *= 0.85;
 
-      const offsetSidebar = ancho > 920 ? 130 : 0;
-      const centroX = ancho * 0.5 + offsetSidebar;
-      const centroY = alto * 0.54;
+      const offsetSacudida = Math.sin(sacudida * 28) * sacudida * 9;
+      const cx = ancho * 0.5 + offsetSacudida;
+      const cy = alto * 0.52;
+      const escalaBase = Math.min(ancho, alto) * (esMini ? 0.36 : 0.34) * (1 + pulsoDestello * 0.08);
 
-      const rotY = anguloY + mouseX * 0.75;
-      const rotX = anguloX + mouseY * 0.5;
-      const cosY = Math.cos(rotY);
-      const sinY = Math.sin(rotY);
-      const cosX = Math.cos(rotX);
-      const sinX = Math.sin(rotX);
-
-      const grad = ctx.createRadialGradient(centroX, centroY, 10, centroX, centroY, 240);
-      grad.addColorStop(0, "rgba(0, 170, 233, 0.14)");
-      grad.addColorStop(1, "rgba(0, 170, 233, 0)");
+      // Aura suave detrás de la joya
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, escalaBase * 1.45);
+      grad.addColorStop(0, paletaActual.aura);
+      grad.addColorStop(1, "rgba(255,255,255,0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(centroX, centroY, 240, 0, Math.PI * 2);
+      ctx.arc(cx, cy, escalaBase * 1.45, 0, Math.PI * 2);
       ctx.fill();
 
-      const gemaProy = verticesGema.map((v) =>
-        proyectar(v, Math.cos(-rotY * 0.8), Math.sin(-rotY * 0.8), cosX, sinX, centroX, centroY)
-      );
+      const cosY = Math.cos(anguloY);
+      const sinY = Math.sin(anguloY);
+      const cosX = Math.cos(anguloX);
+      const sinX = Math.sin(anguloX);
 
-      ctx.lineWidth = 1.1;
-      ctx.strokeStyle = "rgba(0, 170, 233, 0.34)";
-      aristasGema.forEach(function (par) {
-        const a = gemaProy[par[0]];
-        const b = gemaProy[par[1]];
-        if (!a || !b || a.escala <= 0 || b.escala <= 0) return;
+      const rotados = vertices.map((v) => rotarPunto(v, cosY, sinY, cosX, sinX));
+      const proyectados = rotados.map((p) => {
+        const persp = 3.4 / (3.4 + p.z);
+        return {
+          sx: cx + p.x * escalaBase * persp,
+          sy: cy + p.y * escalaBase * persp,
+          z: p.z,
+        };
+      });
+
+      // Ordenar caras de atrás hacia adelante
+      const carasOrdenadas = caras
+        .map((indices) => {
+          const p0 = rotados[indices[0]];
+          const p1 = rotados[indices[1]];
+          const p2 = rotados[indices[2]];
+          const ux = p1.x - p0.x, uy = p1.y - p0.y, uz = p1.z - p0.z;
+          const vx = p2.x - p0.x, vy = p2.y - p0.y, vz = p2.z - p0.z;
+          const nx = uy * vz - uz * vy;
+          const ny = uz * vx - ux * vz;
+          const nz = ux * vy - uy * vx;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          const luz = (nx / len) * 0.35 + (ny / len) * -0.65 + (nz / len) * 0.67;
+          const zProm = (p0.z + p1.z + p2.z) / 3;
+          return { indices, luz, zProm };
+        })
+        .sort((a, b) => b.zProm - a.zProm);
+
+      carasOrdenadas.forEach((c) => {
+        const factor = Math.max(0, Math.min(1, (c.luz + 0.8) / 1.7 + pulsoDestello * 0.25));
+        const r = Math.round(paletaActual.base[0] + (paletaActual.luz[0] - paletaActual.base[0]) * factor);
+        const g = Math.round(paletaActual.base[1] + (paletaActual.luz[1] - paletaActual.base[1]) * factor);
+        const b = Math.round(paletaActual.base[2] + (paletaActual.luz[2] - paletaActual.base[2]) * factor);
+
+        const a = proyectados[c.indices[0]];
+        const bPt = proyectados[c.indices[1]];
+        const d = proyectados[c.indices[2]];
+
         ctx.beginPath();
         ctx.moveTo(a.sx, a.sy);
-        ctx.lineTo(b.sx, b.sy);
+        ctx.lineTo(bPt.sx, bPt.sy);
+        ctx.lineTo(d.sx, d.sy);
+        ctx.closePath();
+
+        ctx.fillStyle = "rgba(" + r + "," + g + "," + b + ",0.84)";
+        ctx.fill();
+        ctx.lineWidth = esMini ? 0.65 : 0.9;
+        ctx.strokeStyle = paletaActual.borde;
         ctx.stroke();
       });
 
-      gemaProy.forEach(function (pt) {
-        if (pt.escala <= 0) return;
-        ctx.fillStyle = "rgba(180, 238, 255, 0.85)";
-        ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, 2.4 * pt.escala, 0, Math.PI * 2);
-        ctx.fill();
+      // Destellos orbitales finos
+      destellos.forEach((st, i) => {
+        const a = st.angulo + anguloY * 0.7;
+        const px = cx + Math.cos(a) * escalaBase * st.radio;
+        const py = cy + st.y * escalaBase + Math.sin(a * 2 + i) * 5;
+        const brillo = 0.35 + Math.max(0, Math.sin(anguloY * 2 + i)) * 0.6 + pulsoDestello * 0.4;
+        dibujarEstrella(px, py, st.tam + pulsoDestello * 3, Math.min(1, brillo));
       });
 
-      const proyectadas = [];
-      for (let i = 0; i < particulas.length; i++) {
-        const p = particulas[i];
-        const pt = proyectar(p, cosY, sinY, cosX, sinX, centroX, centroY);
-        if (pt.escala > 0) {
-          proyectadas.push({ ...pt, size: p.size, cyan: p.cyan });
-        }
-      }
+      requestAnimationFrame(cuadro);
+    }
 
-      ctx.lineWidth = 0.7;
-      for (let i = 0; i < proyectadas.length; i += 2) {
-        const a = proyectadas[i];
-        for (let j = i + 1; j < Math.min(i + 10, proyectadas.length); j++) {
-          const b = proyectadas[j];
-          const dx = a.sx - b.sx;
-          const dy = a.sy - b.sy;
-          const dist = dx * dx + dy * dy;
-          if (dist < 4600) {
-            const alpha = (1 - dist / 4600) * 0.24 * Math.min(a.escala, 1.2);
-            ctx.strokeStyle = "rgba(0, 170, 233, " + alpha.toFixed(3) + ")";
-            ctx.beginPath();
-            ctx.moveTo(a.sx, a.sy);
-            ctx.lineTo(b.sx, b.sy);
-            ctx.stroke();
-          }
-        }
+    function reaccionar(tipo, detalle) {
+      const info = detalle || {};
+      if (info.tema && PALETAS_GEMA[info.tema]) {
+        paletaActual = PALETAS_GEMA[info.tema];
       }
-
-      for (let i = 0; i < proyectadas.length; i++) {
-        const pt = proyectadas[i];
-        const radio = Math.max(0.75, pt.size * pt.escala);
-        const alpha = Math.min(0.95, Math.max(0.2, pt.escala * 0.8));
-        ctx.fillStyle = pt.cyan
-          ? "rgba(0, 170, 233, " + alpha.toFixed(3) + ")"
-          : "rgba(244, 245, 247, " + (alpha * 0.8).toFixed(3) + ")";
-        ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, radio, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (!reduceMotion) {
-        requestAnimationFrame(dibujar);
+      if (tipo === "celebrar") {
+        velExtraY = 0.24;
+        pulsoDestello = 1;
+      } else if (tipo === "rotar") {
+        velExtraY = 0.14;
+        pulsoDestello = 0.45;
+      } else if (tipo === "alerta") {
+        sacudida = 1;
+        const anterior = paletaActual;
+        paletaActual = PALETAS_GEMA.alerta;
+        setTimeout(function () {
+          paletaActual = anterior;
+        }, 700);
       }
     }
 
-    dibujar();
-  })();
+    requestAnimationFrame(cuadro);
+    return { reaccionar };
+  }
+
+  const instancias3D = [];
+
+  function montarJoyaEnCanvas(canvas, opciones) {
+    if (!canvas || canvas.dataset.joyaLista) return;
+    canvas.dataset.joyaLista = "1";
+    const inst = crearInstanciaJoya3D(canvas, opciones);
+    if (inst) instancias3D.push(inst);
+  }
+
+  function reaccionar3D(tipo, detalle) {
+    for (let i = instancias3D.length - 1; i >= 0; i--) {
+      instancias3D[i].reaccionar(tipo, detalle);
+    }
+  }
+
+  // Montar emblema permanente de la barra lateral
+  const emblemaCanvas = document.getElementById("emblema-3d");
+  if (emblemaCanvas) {
+    montarJoyaEnCanvas(emblemaCanvas, { mini: true, tema: "aqua" });
+  }
 
   // ------------------------------------------------------------------
-  // Animaciones escalonadas
+  // Animaciones escalonadas de aparición
   // ------------------------------------------------------------------
   function animarElementos(raiz) {
-    const objetivos = raiz.querySelectorAll(".panel, .ficha, .linea, .tarjeta-metrica, .acceso-directo");
+    const objetivos = raiz.querySelectorAll(".panel, .ficha, .linea, .tarjeta-metrica, .acceso-directo, .joya-card");
     objetivos.forEach(function (el, idx) {
       if (el.dataset.animado) return;
       el.dataset.animado = "1";
-      el.style.animationDelay = Math.min(idx * 40, 320) + "ms";
+      el.style.animationDelay = Math.min(idx * 45, 360) + "ms";
       el.classList.add("animar-entrada");
     });
   }
@@ -250,6 +330,8 @@
   if (contenido && typeof MutationObserver !== "undefined") {
     const observador = new MutationObserver(function () {
       animarElementos(contenido);
+      const visor = document.getElementById("visor-joya-canvas");
+      if (visor) montarJoyaEnCanvas(visor, { mini: false, tema: "aqua" });
     });
     observador.observe(contenido, { childList: true, subtree: true });
   }
@@ -278,33 +360,33 @@
 
       const tarjetas = [
         {
-          codigo: "SYS.01 // CLIENTES",
+          codigo: "CARTERA",
           valor: clientes.length,
-          pie: clientes.length === 1 ? "Cliente en cartera" : "Clientes en cartera",
+          pie: clientes.length === 1 ? "Cliente registrado" : "Clientes registrados",
           icono: ICONOS.clientes,
           alerta: false,
           ir: "clientes",
         },
         {
-          codigo: "SYS.02 // CATÁLOGO",
+          codigo: "COLECCIÓN",
           valor: productos.length,
-          pie: productos.length === 1 ? "Pieza registrada" : "Piezas disponibles",
+          pie: productos.length === 1 ? "Pieza en catálogo" : "Piezas en catálogo",
           icono: ICONOS.catalogo,
           alerta: false,
           ir: "catalogo",
         },
         {
-          codigo: "SYS.03 // ÓRDENES",
+          codigo: "EN CURSO",
           valor: activos.length,
-          pie: activos.length === 1 ? "Pedido en curso" : "Pedidos en curso",
+          pie: activos.length === 1 ? "Pedido activo" : "Pedidos activos",
           icono: ICONOS.pedidos,
           alerta: false,
           ir: "pedidos",
         },
         {
-          codigo: "SYS.04 // ALERTA",
+          codigo: "ENTREGAS",
           valor: atrasados.length,
-          pie: atrasados.length > 0 ? "Requieren atención" : "Entregas al día",
+          pie: atrasados.length > 0 ? "Requieren atención" : "Todas a tiempo",
           icono: ICONOS.alerta,
           alerta: atrasados.length > 0,
           ir: "pedidos",
@@ -321,7 +403,6 @@
           </div>
           <strong class="metrica-valor">${String(t.valor).padStart(2, "0")}</strong>
           <span class="metrica-pie">${t.pie}</span>
-          <span class="metrica-barra"></span>
         </button>`
         )
         .join("");
@@ -341,59 +422,55 @@
   function mostrarInicio() {
     marcarActivo("inicio");
     cerrarSidebarMovil();
+    reaccionar3D("rotar", { tema: "aqua" });
+
     contenido.innerHTML = `
       <div class="hud-inicio">
+        <section class="escaparate-hero" aria-label="Bienvenida Atelier Movika">
+          <div class="escaparate-texto">
+            <span class="eyebrow"><span class="pulso-aqua"></span> ATELIER MOVIKA · EDICIÓN DIGITAL</span>
+            <h2 class="escaparate-titulo">Alta joyería con precisión artesanal.</h2>
+            <p class="escaparate-desc">
+              Gestiona tu colección, personalizaciones, entregas y comprobantes desde un espacio limpio y sincronizado.
+            </p>
+            <div class="escaparate-controles">
+              <button type="button" class="boton" data-ir="pedido">+ Nuevo pedido</button>
+              <a href="?vitrina" target="_blank" rel="noopener" class="boton boton-chico">Abrir vitrina para clientes &nearr;</a>
+            </div>
+          </div>
+
+          <div class="visor-joya-marco">
+            <canvas id="visor-joya-canvas" aria-label="Gema 3D interactiva"></canvas>
+            <span class="visor-pie-nota">Arrastra o pulsa la gema para girar</span>
+          </div>
+        </section>
+
         <section id="inicio-metricas" class="grid-metricas" aria-label="Resumen operativo"></section>
 
-        <div class="hud-cuerpo">
-          <section class="visor-3d-libre" aria-label="Escena interactiva 3D">
-            <span class="visor-esquina tl"></span>
-            <span class="visor-esquina tr"></span>
-            <span class="visor-esquina bl"></span>
-            <span class="visor-esquina br"></span>
-
-            <div class="visor-sup">
-              <span class="insignia-hero"><span class="pulso-cyan"></span> VISOR 3D INTERACTIVO</span>
-              <span class="hero-coord">MOVIKA // ATELIER DIGITAL</span>
-            </div>
-
-            <div class="visor-inf">
-              <h2 class="hero-titulo">Joyería en Movimiento.</h2>
-              <p class="hero-descripcion">
-                Mueve el cursor para explorar la estructura 3D o selecciona un módulo lateral para operar el catálogo.
-              </p>
-            </div>
-          </section>
-
-          <aside class="panel-lateral-derecho" aria-label="Módulos rápidos">
-            <div class="dock-header">
-              <span>ACCESO RÁPIDO</span>
-              <span class="dock-tag">${String(secciones.length).padStart(2, "0")} MÓDULOS</span>
-            </div>
-            <div class="lista-accesos-dock">
-              ${secciones
-                .map(
-                  (s) => `
-                <button type="button" class="acceso-directo" data-ir="${s.clave}">
-                  <div class="acceso-izq">
-                    <span class="acceso-icono">${ICONOS[s.clave]}</span>
-                    <div>
-                      <span class="acceso-codigo">// ${s.codigo}</span>
-                      <strong class="acceso-titulo">${s.titulo}</strong>
-                      <span class="acceso-detalle">${s.detalle}</span>
-                    </div>
-                  </div>
-                  <span class="acceso-flecha" aria-hidden="true">&nearr;</span>
-                </button>`
-                )
-                .join("")}
-            </div>
-          </aside>
-        </div>
+        <section class="grid-accesos-inicio" aria-label="Accesos directos">
+          ${secciones
+            .map(
+              (s) => `
+            <button type="button" class="acceso-directo" data-ir="${s.clave}">
+              <div class="acceso-izq">
+                <span class="acceso-icono">${ICONOS[s.clave]}</span>
+                <div>
+                  <strong class="acceso-titulo">${s.titulo}</strong>
+                  <span class="acceso-detalle">${s.detalle}</span>
+                </div>
+              </div>
+              <span class="acceso-flecha" aria-hidden="true">&nearr;</span>
+            </button>`
+            )
+            .join("")}
+        </section>
       </div>
     `;
 
-    contenido.querySelectorAll("[data-ir]").forEach(function (btn) {
+    const visor = document.getElementById("visor-joya-canvas");
+    if (visor) montarJoyaEnCanvas(visor, { mini: false, tema: "aqua" });
+
+    contenido.querySelectorAll("button[data-ir]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         mostrar(btn.getAttribute("data-ir"));
       });
@@ -417,6 +494,9 @@
     }
     marcarActivo(clave);
     cerrarSidebarMovil();
+    const temasPorVista = { clientes: "plata", catalogo: "aqua", pedido: "oro", pedidos: "rosa", metricas: "oro" };
+    reaccionar3D("rotar", { tema: temasPorVista[clave] || "aqua" });
+
     contenido.innerHTML = "";
     if (vistas[clave]) {
       vistas[clave](contenido);
@@ -449,7 +529,15 @@
     tituloEl.addEventListener("click", mostrarInicio);
   }
 
-  global.UI = { mostrar, mostrarInicio, registrarVista, cargarResumenInicio };
+  global.UI = {
+    mostrar,
+    mostrarInicio,
+    registrarVista,
+    cargarResumenInicio,
+    reaccionar3D,
+    montarJoyaEnCanvas,
+  };
+
   if (!global.Datos || !global.Datos.esNube) {
     mostrarInicio();
   }
