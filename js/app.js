@@ -75,11 +75,7 @@
   }
 
   function esModoVitrina() {
-    try {
-      return new URLSearchParams(window.location.search).has("vitrina");
-    } catch (e) {
-      return false;
-    }
+    return /(?:^|[?&])vitrina/i.test(window.location.search || "") || /vitrina/i.test(window.location.hash || "");
   }
 
   // ==================================================================

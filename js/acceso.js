@@ -15,8 +15,14 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 20px;
-        background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f5f1e8 100%);
+        padding: 24px;
+        background-color: #f3efe8;
+        background-image:
+          linear-gradient(135deg, rgba(250, 249, 246, 0.72) 0%, rgba(243, 239, 232, 0.58) 50%, rgba(20, 20, 20, 0.28) 100%),
+          url("https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=1920&q=80");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
         font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
         color: #141414;
       }
@@ -24,12 +30,14 @@
       .mvk-auth-tarjeta {
         position: relative;
         width: 100%;
-        max-width: 410px;
-        padding: 34px 30px 28px;
-        border-radius: 16px;
-        background: #ffffff;
-        border: 1px solid #e7e2d8;
-        box-shadow: 0 22px 54px rgba(20, 20, 20, 0.08);
+        max-width: 440px;
+        padding: 38px 34px 30px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 26px 64px rgba(20, 20, 20, 0.18);
         animation: mvkAuthEntrada 0.4s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
@@ -54,7 +62,7 @@
         text-align: center;
         margin: 0 0 4px;
         font-family: "Cormorant Garamond", Georgia, serif;
-        font-size: 2.25rem;
+        font-size: 2.35rem;
         font-weight: 700;
         letter-spacing: 0.16em;
         color: #141414;
@@ -67,7 +75,7 @@
         font-size: 0.78rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #8a837c;
+        color: #6b655e;
       }
 
       .mvk-auth-grupo {
@@ -96,7 +104,7 @@
         padding: 11px 14px;
         border-radius: 8px;
         border: 1px solid #d6cfc2;
-        background: #faf9f6;
+        background: rgba(250, 249, 246, 0.9);
         color: #141414;
         font-family: inherit;
         font-size: 0.92rem;
@@ -107,7 +115,7 @@
       .mvk-auth-input:focus {
         background: #ffffff;
         border-color: #0abab5;
-        box-shadow: 0 0 0 3px rgba(10, 186, 181, 0.14);
+        box-shadow: 0 0 0 3px rgba(10, 186, 181, 0.16);
       }
 
       .mvk-auth-ver-pass {
