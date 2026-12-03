@@ -16,6 +16,6 @@
  */
 // js/config.js — Déjalo así para quitar el bloqueo y trabajar sin depender de la base de tu compañero:
 window.MOVIKA_CONFIG = {
-  supabaseUrl: "https://aoqlpdbemyjpldabqiej.supabase.co",
-  supabaseKey: "sb_publishable_f1Nmdycg22bhsF2d8lXA3Q_K2eSZBcT",
+  supabaseUrl: "https://jciqkpdbsmypbdabqlej.supabase.co",
+  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaXFrcGRic215cGJkYWJxbGVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTQ0MDIsImV4cCI6MjExMTgzMDQwMn0.Op-dhdEJ7FfR8vRcwuadnVLfBsN__TUCidsr1bpztgU",
 };
