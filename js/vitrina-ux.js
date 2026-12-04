@@ -227,3 +227,37 @@
   setTimeout(protegerYAcomodarGema, 1300);
   window.addEventListener("resize", protegerYAcomodarGema);
 })();
+
+(function () {
+  function espaciarFilasCarrito() {
+    if (!document.getElementById("mv-carrito-gap-css")) {
+      const style = document.createElement("style");
+      style.id = "mv-carrito-gap-css";
+      style.textContent = `
+        .mv-cart-row-fix {
+          gap: 18px !important;
+          column-gap: 18px !important;
+        }
+        .mv-cart-row-fix > img {
+          margin-right: 4px !important;
+          flex-shrink: 0 !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    document.querySelectorAll("div, article, li").forEach((el) => {
+      if (el.closest("#mv-spot-drawer, #mv-chat-panel, header, footer")) return;
+      const img = el.querySelector(":scope > img");
+      if (!img) return;
+      const txt = el.textContent || "";
+      if (/eliminar/i.test(txt) && /\$/.test(txt)) {
+        el.classList.add("mv-cart-row-fix");
+      }
+    });
+  }
+
+  const obsCarrito = new MutationObserver(espaciarFilasCarrito);
+  obsCarrito.observe(document.body, { childList: true, subtree: true });
+  setTimeout(espaciarFilasCarrito, 400);
+})();
