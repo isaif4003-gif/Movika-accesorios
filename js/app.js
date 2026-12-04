@@ -312,43 +312,43 @@
 
   const MEGA_MENU_INFO = {
     Novedades: {
-      col1Titulo: "Destacados",
-      col1Items: ["Recién llegados", "Piezas más pedidas", "Opciones para regalo", "Regalos por menos de $450"],
-      col2Titulo: "Material",
-      col2Items: ["Plata 925 Auténtica", "Acabado Pulido Espejo", "Plata 925 con Circonia"],
-      card1: { titulo: "Nueva Colección Plata 925", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
-      card2: { titulo: "Anillos de Promesa", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
+      col1Titulo: "Curaduría del Taller",
+      col1Items: ["Nuevos ingresos", "Piezas de autor", "Listos para regalar", "Detalles por menos de $450"],
+      col2Titulo: "Calidad Plata 925",
+      col2Items: ["Plata Ley 925 Verificada", "Pulido Espejo a Mano", "Engaste con Circonia"],
+      card1: { titulo: "Colección Taller Plata 925", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
+      card2: { titulo: "Sortijas y Anillos", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
     },
     Anillo: {
-      col1Titulo: "Estilos de Anillos",
-      col1Items: ["Anillos Solitarios", "Anillos de Promesa", "Anillos Combinables", "Anillos Minimalistas"],
-      col2Titulo: "Material",
-      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
-      card1: { titulo: "Brillo en Plata 925", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
-      card2: { titulo: "Ver todas las joyas", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
+      col1Titulo: "Diseños de Anillos",
+      col1Items: ["Anillos Solitarios", "Aros Minimalistas", "Anillos Combinables", "Sortijas con Circonia"],
+      col2Titulo: "Calidad Plata 925",
+      col2Items: ["Plata Ley 925 Verificada", "Engaste con Circonia", "Pulido Espejo a Mano"],
+      card1: { titulo: "Sortijas en Plata 925", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
+      card2: { titulo: "Explorar todo el catálogo", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
     },
     Collar: {
-      col1Titulo: "Estilos de Collares",
-      col1Items: ["Collares Minimalistas", "Dijes Celestiales", "Cadenas Clásicas", "Sets de Regalo"],
-      col2Titulo: "Material",
-      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
+      col1Titulo: "Diseños de Collares",
+      col1Items: ["Cadenas Finas", "Dijes Celestiales", "Collares Minimalistas", "Sets con Bolsa de Regalo"],
+      col2Titulo: "Calidad Plata 925",
+      col2Items: ["Plata Ley 925 Verificada", "Engaste con Circonia", "Pulido Espejo a Mano"],
       card1: { titulo: "Collares Plata 925", tipo: "Collar", navKey: "Collar", foto: FOTOS_JOYERIA.Collar },
       card2: { titulo: "Pulseras Plata 925", tipo: "Pulsera", navKey: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
     },
     Aretes: {
-      col1Titulo: "Estilos de Aretes",
-      col1Items: ["Broqueles Sutiles", "Arracadas Clásicas", "Aretes Colgantes", "Sets de Regalo"],
-      col2Titulo: "Material",
-      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
-      card1: { titulo: "Luz en cada ángulo", tipo: "Aretes", navKey: "Aretes", foto: FOTOS_JOYERIA.Aretes },
+      col1Titulo: "Diseños de Aretes",
+      col1Items: ["Broqueles Sutiles", "Arracadas Clásicas", "Aretes Colgantes", "Sets con Bolsa de Regalo"],
+      col2Titulo: "Calidad Plata 925",
+      col2Items: ["Plata Ley 925 Verificada", "Engaste con Circonia", "Pulido Espejo a Mano"],
+      card1: { titulo: "Destellos en Plata 925", tipo: "Aretes", navKey: "Aretes", foto: FOTOS_JOYERIA.Aretes },
       card2: { titulo: "Anillos Plata 925", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
     },
     Pulsera: {
-      col1Titulo: "Estilos de Pulseras",
-      col1Items: ["Pulseras Ajustables", "Brazaletes Clásicos", "Pulseras Minimalistas", "Pulseras en Pareja"],
-      col2Titulo: "Material",
-      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
-      card1: { titulo: "Historia en tu muñeca", tipo: "Pulsera", navKey: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
+      col1Titulo: "Diseños de Pulseras",
+      col1Items: ["Pulseras Ajustables", "Eslabones Clásicos", "Brazaletes Minimalistas", "Pulseras para Compartir"],
+      col2Titulo: "Calidad Plata 925",
+      col2Items: ["Plata Ley 925 Verificada", "Engaste con Circonia", "Pulido Espejo a Mano"],
+      card1: { titulo: "Pulseras en Plata 925", tipo: "Pulsera", navKey: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
       card2: { titulo: "Collares Plata 925", tipo: "Collar", navKey: "Collar", foto: FOTOS_JOYERIA.Collar },
     },
   };
@@ -427,7 +427,7 @@
         <div class="pd-nav-top">
           <div class="pd-logo-wrap">
             <h1 class="pd-logo" id="pd-logo-home">MOVIKA</h1>
-            <span class="pd-logo-badge">PLATA 925 · ATELIER</span>
+            <span class="pd-logo-badge">PLATA LEY 925 · TALLER ARTESANAL</span>
           </div>
 
           <div class="pd-search-box">
@@ -435,7 +435,7 @@
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input id="vit-buscar" type="search" autocomplete="off" placeholder="Buscar en el catálogo de Plata 925...">
+            <input id="vit-buscar" type="search" autocomplete="off" placeholder="Busca anillos, collares, aretes o pulseras en Plata 925...">
           </div>
 
           <div class="pd-nav-actions">
@@ -495,14 +495,14 @@
               <div class="pd-hero-grad"></div>
 
               <div class="pd-hero-info">
-                <span class="pd-hero-kicker">COLECCIÓN EXCLUSIVA · PLATA 925 AUTÉNTICA</span>
-                <h2 class="pd-hero-title">LA MAGIA DE LOS DETALLES ETERNOS</h2>
+                <span class="pd-hero-kicker">TALLER DE PLATERÍA · PLATA LEY 925</span>
+                <h2 class="pd-hero-title">BRILLO SERENO QUE ACOMPAÑA CADA DÍA</h2>
                 <p class="pd-hero-sub">
-                  Joyería artesanal en Plata 925. Haz clic en cualquier imagen para ver la pieza exacta, elegir tu talla o agregar bolsa de regalo.
+                  Piezas seleccionadas en Plata 925 con acabado fino. Explora cada diseño, elige tu medida y coordina tu entrega personal por WhatsApp.
                 </p>
                 <div class="pd-hero-btns">
                   <button type="button" class="pd-btn-solid" id="hero-ver-pieza">VER PIEZA DESTACADA</button>
-                  <button type="button" class="pd-btn-light" id="hero-explorar-catalogo">EXPLORAR CATÁLOGO</button>
+                  <button type="button" class="pd-btn-light" id="hero-explorar-catalogo">EXPLORAR COLECCIÓN</button>
                 </div>
               </div>
 
@@ -524,9 +524,9 @@
               </div>
               <div class="pd-split-copy">
                 <span class="pd-pill-tag">PLATA 925 · PULSERAS</span>
-                <h2>DETALLES QUE CUENTAN TU HISTORIA</h2>
+                <h2>MOVIMIENTO SUTIL EN CADA PULSO</h2>
                 <p>
-                  Brazaletes y pulseras en Plata 925 con ajuste cómodo. Si tu compra es para regalo, agregamos bolsa de regalo y tarjeta con tu mensaje.
+                  Eslabones ligeros y broches seguros trabajados en Plata 925. Si deseas obsequiarla, incluimos bolsa de regalo Movika y tarjeta con tu dedicatoria.
                 </p>
                 <div style="display:flex;flex-wrap:wrap;gap:12px;">
                   <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Pulsera" style="border-color:#111111;">VER ESTA PULSERA</button>
@@ -542,8 +542,8 @@
               <div class="pd-stage-bg" id="stage-bg-Anillo" style="background-image:url('${FOTOS_JOYERIA.Anillo}')"></div>
               <div class="pd-campaign-overlay"></div>
               <div class="pd-campaign-content">
-                <span>PROMESAS Y COMPROMISO</span>
-                <h3>EL AMOR ESTÁ EN LOS DETALLES</h3>
+                <span>AROS Y SORTIJAS · PLATA 925</span>
+                <h3>LÍNEAS LIMPIAS CON CARÁCTER PROPIO</h3>
                 <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
                   <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Anillo">VER ESTE ANILLO</button>
                   <button type="button" class="pd-btn-light" data-abrir-cat="Anillo" data-nav="Anillo">VER TODOS LOS ANILLOS</button>
@@ -559,8 +559,8 @@
               <div class="pd-stage-bg" id="stage-bg-Collar" style="background-image:url('${FOTOS_JOYERIA.Collar}')"></div>
               <div class="pd-campaign-overlay"></div>
               <div class="pd-campaign-content">
-                <span>ESENCIA ATEMPORAL</span>
-                <h3>NUEVOS REGALOS PARA QUIENES BRILLAN</h3>
+                <span>DIJES Y CADENAS · PLATA 925</span>
+                <h3>DESTELLOS QUE ILUMINAN SIN EXCESOS</h3>
                 <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
                   <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Collar">VER ESTE COLLAR</button>
                   <button type="button" class="pd-btn-light" data-abrir-cat="Collar" data-nav="Collar">VER TODOS LOS COLLARES</button>
@@ -574,7 +574,7 @@
           <section class="pd-stage pd-stage-5">
             <div class="pd-shop-by-cat">
               <div class="pd-sbc-menu">
-                <span>Compra por categoría</span>
+                <span>Explora por categoría</span>
                 <div class="pd-sbc-list">
                   <button type="button" class="pd-sbc-item activo" data-sbc-tipo="Anillo">Anillos</button>
                   <button type="button" class="pd-sbc-item" data-sbc-tipo="Collar">Collares</button>
@@ -608,7 +608,7 @@
           <div class="pd-section-header">
             <div>
               <span style="font-size:0.74rem;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:var(--aqua-oscuro);">
-                SELECCIÓN CURADA EN PLATA 925
+                CURADURÍA DEL TALLER · PLATA 925
               </span>
               <h2>PIEZAS DESTACADAS</h2>
             </div>
@@ -659,19 +659,19 @@
         <div class="pd-perks">
           <div class="pd-perk">
             <strong>Puntos de encuentro</strong>
-            <span>Entregas personales en puntos acordados</span>
+            <span>Entregas personales en puntos seguros y acordados</span>
           </div>
           <div class="pd-perk">
-            <strong>Opción para regalo</strong>
-            <span>Incluye bolsa de regalo y nota dedicatoria</span>
+            <strong>Presentación de regalo</strong>
+            <span>Incluye bolsa de regalo Movika y nota personalizada</span>
           </div>
           <div class="pd-perk">
-            <strong>Plata 925 garantizada</strong>
-            <span>Piezas seleccionadas en Plata 925 auténtica</span>
+            <strong>Plata Ley 925</strong>
+            <span>Piezas verificadas en Plata 925 con acabado duradero</span>
           </div>
           <div class="pd-perk">
-            <strong>Atención directa</strong>
-            <span>Confirmación inmediata por WhatsApp</span>
+            <strong>Trato directo</strong>
+            <span>Asesoría y confirmación personalizada por WhatsApp</span>
           </div>
         </div>
 
@@ -769,11 +769,32 @@
       return productosReales.concat(extras);
     }
 
+    function extraerListaFotos(pr) {
+      const raw = String((pr && pr.imagenUrl) || "").trim();
+      if (raw) {
+        let urls = [];
+        if (raw.startsWith("[")) {
+          try {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) urls = arr.map((u) => String(u || "").trim()).filter(Boolean);
+          } catch (_) {}
+        }
+        if (urls.length === 0) {
+          urls = raw.split(/\s*\|\s*|\n+/).map((u) => u.trim()).filter(Boolean);
+        }
+        if (urls.length > 0) return urls;
+      }
+      return [FOTOS_JOYERIA[pr && pr.tipoAccesorio] || FOTOS_JOYERIA.General];
+    }
+
     function obtenerFotosProducto(pr) {
-      const principal = pr.imagenUrl || FOTOS_JOYERIA[pr.tipoAccesorio] || FOTOS_JOYERIA.General;
-      const secundaria = FOTOS_SECUNDARIAS[pr.tipoAccesorio] || FOTOS_SECUNDARIAS.General;
-      const detalle = FOTOS_JOYERIA.General;
-      return { principal, secundaria, detalle };
+      const lista = extraerListaFotos(pr);
+      return {
+        lista,
+        principal: lista[0],
+        secundaria: lista[1] || "",
+        detalle: lista[2] || "",
+      };
     }
 
     function obtenerPiezaPorCategoria(tipo, indice) {
@@ -798,20 +819,25 @@
         { key: "Collar", pieza: pCollar, bgId: "stage-bg-Collar", badgeId: "stage-badge-Collar", cardId: "stage-card-Collar" },
       ];
 
+      const fotosBaseStages = {
+        hero: FOTOS_JOYERIA.General,
+        Pulsera: FOTOS_JOYERIA.Pulsera,
+        Anillo: FOTOS_JOYERIA.Anillo,
+        Collar: FOTOS_JOYERIA.Collar,
+      };
       mapaStages.forEach((st) => {
         if (!st.pieza) return;
-        const fotos = obtenerFotosProducto(st.pieza);
         const card = document.getElementById(st.cardId);
         const badge = document.getElementById(st.badgeId);
         if (card) card.setAttribute("data-pieza-directa", String(st.pieza.idProducto));
         if (badge) badge.textContent = st.pieza.nombrePieza + " · " + formatoPesos.format(st.pieza.precio) + " →";
-        if (st.bgId && st.pieza.imagenUrl) {
+        if (st.bgId) {
           const bgEl = document.getElementById(st.bgId);
-          if (bgEl) bgEl.style.backgroundImage = "url('" + fotos.principal + "')";
+          if (bgEl) bgEl.style.backgroundImage = "url('" + fotosBaseStages[st.key] + "')";
         }
-        if (st.imgId && st.pieza.imagenUrl) {
+        if (st.imgId) {
           const imgEl = document.getElementById(st.imgId);
-          if (imgEl) imgEl.src = fotos.principal;
+          if (imgEl) imgEl.src = fotosBaseStages[st.key];
         }
       });
 
@@ -839,15 +865,29 @@
       const cap2 = document.getElementById("pd-sbc-cap-2");
 
       if (p1 && f1 && img1 && cap1) {
+        const fotos1 = obtenerFotosProducto(p1);
+        f1.hidden = false;
         f1.setAttribute("data-pieza-directa", String(p1.idProducto));
-        img1.src = obtenerFotosProducto(p1).principal;
+        img1.src = fotos1.principal;
         cap1.textContent = p1.nombrePieza + " · " + formatoPesos.format(p1.precio);
       }
       if (p2 && f2 && img2 && cap2) {
-        f2.setAttribute("data-pieza-directa", String(p2.idProducto));
+        const fotos1 = p1 ? obtenerFotosProducto(p1) : { lista: [] };
         const fotos2 = obtenerFotosProducto(p2);
-        img2.src = String(p2.idProducto) === String(p1 && p1.idProducto) ? fotos2.secundaria : fotos2.principal;
-        cap2.textContent = p2.nombrePieza + " · " + formatoPesos.format(p2.precio);
+        const mismaPieza = String(p2.idProducto) === String(p1 && p1.idProducto);
+        if (mismaPieza && fotos1.lista.length > 1) {
+          f2.hidden = false;
+          f2.setAttribute("data-pieza-directa", String(p1.idProducto));
+          img2.src = fotos1.lista[1];
+          cap2.textContent = p1.nombrePieza + " · Vista detalle";
+        } else if (!mismaPieza) {
+          f2.hidden = false;
+          f2.setAttribute("data-pieza-directa", String(p2.idProducto));
+          img2.src = fotos2.principal;
+          cap2.textContent = p2.nombrePieza + " · " + formatoPesos.format(p2.precio);
+        } else {
+          f2.hidden = true;
+        }
       }
     }
 
@@ -999,7 +1039,7 @@
 
       return `
         <article class="pd-card">
-          <div class="pd-card-media" data-abrir-pieza="${escapar(idStr)}">
+          <div class="pd-card-media ${fotos.secundaria ? "" : "sin-alt"}" data-abrir-pieza="${escapar(idStr)}">
             <span class="pd-card-tag">${pr.esMuestra ? "Plata 925" : escapar(pr.tipoAccesorio)}</span>
             <button type="button" class="pd-card-wish ${esFavorito ? "guardado" : ""}"
                     data-wish-id="${escapar(idStr)}" aria-label="Guardar en lista de deseos"
@@ -1007,7 +1047,7 @@
               ${esFavorito ? "♥" : "♡"}
             </button>
             <img class="pd-img-main" src="${escapar(fotos.principal)}" alt="${escapar(pr.nombrePieza)}" loading="lazy">
-            <img class="pd-img-alt" src="${escapar(fotos.secundaria)}" alt="${escapar(pr.nombrePieza)} detalle" loading="lazy">
+            ${fotos.secundaria ? '<img class="pd-img-alt" src="' + escapar(fotos.secundaria) + '" alt="' + escapar(pr.nombrePieza) + ' detalle" loading="lazy">' : ""}
             <span class="pd-card-hover-hint">Ver detalles y tallas &rarr;</span>
           </div>
           <div class="pd-card-body">
@@ -1150,16 +1190,15 @@
         </div>
 
         <div class="pd-pdp-grid">
-          <div class="pd-pdp-gallery">
-            <div class="pd-pdp-shot principal">
-              <img src="${escapar(fotos.principal)}" alt="${escapar(pr.nombrePieza)}">
-            </div>
-            <div class="pd-pdp-shot">
-              <img src="${escapar(fotos.secundaria)}" alt="${escapar(pr.nombrePieza)} puesta">
-            </div>
-            <div class="pd-pdp-shot">
-              <img src="${escapar(fotos.detalle)}" alt="Detalle de acabado ${escapar(pr.nombrePieza)}">
-            </div>
+          <div class="pd-pdp-gallery ${fotos.lista.length === 1 ? "una-foto" : fotos.lista.length === 2 ? "dos-fotos" : ""}">
+            ${fotos.lista
+              .map(
+                (urlFoto, idx) => `
+              <div class="pd-pdp-shot ${idx === 0 ? "principal" : ""}">
+                <img src="${escapar(urlFoto)}" alt="${escapar(pr.nombrePieza)} vista ${idx + 1}">
+              </div>`
+              )
+              .join("")}
           </div>
 
           <div class="pd-pdp-info">
@@ -1423,7 +1462,7 @@
                 Agrega tus piezas favoritas en Plata 925, indica si son para regalo y envía tu pedido directo por WhatsApp.
               </p>
               <button type="button" class="pd-btn-solid" style="border-color:#111111;" data-abrir-cat="" data-nav="todas">
-                EXPLORAR CATÁLOGO
+                EXPLORAR COLECCIÓN
               </button>
             </div>
 
@@ -2270,7 +2309,7 @@
 
     <div class="grupo">
     <label for="cat-foto" class="etiqueta">Fotografía de la pieza (JPG, PNG o WebP)</label>
-    <input id="cat-foto" name="foto" type="file" accept="image/*" class="campo">
+    <input id="cat-foto" name="foto" type="file" accept="image/*" class="campo" multiple>
     <div id="cat-foto-preview-wrap" hidden style="display:none;margin-top:10px;align-items:center;gap:12px;">
       <img id="cat-foto-preview" src="" alt="Vista previa de la pieza"
            style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #d4d1cc;">
@@ -2433,7 +2472,8 @@
 
       lista.innerHTML = productos
         .map((pr) => {
-          const fotoSrc = pr.imagenUrl || FOTOS_JOYERIA[pr.tipoAccesorio] || FOTOS_JOYERIA.General;
+          const listaFotosAdmin = String(pr.imagenUrl || "").split(/\s*\|\s*|\n+/).map((u) => u.trim()).filter(Boolean);
+          const fotoSrc = listaFotosAdmin[0] || FOTOS_JOYERIA[pr.tipoAccesorio] || FOTOS_JOYERIA.General;
           return `
           <article class="ficha">
           <div style="display:flex;gap:14px;align-items:flex-start;">
@@ -2444,7 +2484,7 @@
               <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
               <p class="datos">
                 <span class="dato">${escapar(pr.tipoAccesorio)}</span>
-                <span class="dato">${pr.imagenUrl ? "Foto real" : "Foto de muestra"}</span>
+                <span class="dato">${listaFotosAdmin.length > 1 ? listaFotosAdmin.length + " fotos reales" : listaFotosAdmin.length === 1 ? "Foto real" : "Foto de muestra"}</span>
               </p>
             </div>
           </div>
@@ -2556,15 +2596,30 @@
       }
 
       const eraEdicion = editandoId !== null;
-      const archivoFoto = inputFoto.files && inputFoto.files[0] ? inputFoto.files[0] : null;
+      const archivosFotos = inputFoto.files ? Array.from(inputFoto.files) : [];
       bloquearEnvio(form, true);
-      if (archivoFoto) btnGuardar.textContent = "Subiendo fotografía…";
+      if (archivosFotos.length > 0) {
+        btnGuardar.textContent =
+          archivosFotos.length === 1
+            ? "Subiendo fotografía…"
+            : "Subiendo " + archivosFotos.length + " fotografías…";
+      }
 
       try {
-        let imagenUrlFinal = quitarFotoActual ? "" : imagenUrlActual;
-        if (archivoFoto && typeof window.Datos.subirImagenProducto === "function") {
-          imagenUrlFinal = await window.Datos.subirImagenProducto(archivoFoto);
+        const urlsPrevias = quitarFotoActual
+          ? []
+          : String(imagenUrlActual || "")
+              .split(/\s*\|\s*|\n+/)
+              .map((u) => u.trim())
+              .filter(Boolean);
+        const urlsSubidas = [];
+        if (archivosFotos.length > 0 && typeof window.Datos.subirImagenProducto === "function") {
+          for (const arch of archivosFotos) {
+            const u = await window.Datos.subirImagenProducto(arch);
+            if (u) urlsSubidas.push(u);
+          }
         }
+        const imagenUrlFinal = urlsPrevias.concat(urlsSubidas).join(" | ");
 
         if (eraEdicion) {
           await window.Datos.actualizarProducto({

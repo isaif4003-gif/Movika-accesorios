@@ -1,5 +1,5 @@
 /* ==========================================================
-   Movika Accesorios · Admin Boutique + Vitrina Full-Bleed Pandora Style
+   Movika Accesorios · Admin Atelier + Vitrina Plata 925
    ========================================================== */
 
 :root {
@@ -23,8 +23,8 @@
   --sombra-hover: 0 16px 38px rgba(20, 20, 20, 0.09);
   --radio: 14px;
   --radio-chico: 8px;
-  --fuente-serif: "Cormorant Garamond", Georgia, serif;
-  --fuente-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --fuente-serif: "Playfair Display", Georgia, serif;
+  --fuente-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --transicion: 280ms cubic-bezier(0.22, 1, 0.36, 1);
   --pd-nav-h: 108px;
   color-scheme: light;
@@ -2507,4 +2507,61 @@ body.modo-vitrina .suelo {
     color: var(--texto-tenue);
     text-align: left;
   }
+}
+
+/* MOVIKA GALERIA EXCLUSIVA */
+.pd-card-media.sin-alt:hover .pd-img-main {
+  opacity: 1 !important;
+  transform: scale(1.04);
+}
+.pd-pdp-gallery.una-foto {
+  grid-template-columns: 1fr !important;
+}
+.pd-pdp-gallery.una-foto .pd-pdp-shot.principal {
+  grid-column: span 1 !important;
+  aspect-ratio: 4 / 3;
+  max-height: 620px;
+}
+.pd-pdp-gallery.dos-fotos {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.pd-pdp-gallery.dos-fotos .pd-pdp-shot.principal {
+  grid-column: span 1 !important;
+  aspect-ratio: 1 / 1;
+}
+.cat-galeria-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.cat-thumb-item {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #d6cfc2;
+  background: #fff;
+}
+.cat-thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cat-thumb-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(20, 20, 20, 0.82);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
 }
