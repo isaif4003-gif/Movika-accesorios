@@ -138,8 +138,24 @@
         text-decoration: underline; cursor: pointer;
       }
       .mv-pre-link:hover { color: #111111; }
+      .mv-home-alert {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 14px; flex-wrap: wrap;
+        background: #fffbeb; border: 1px solid #f59e0b; border-left: 5px solid #d97706;
+        border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;
+        box-shadow: 0 6px 20px rgba(217, 119, 6, 0.08);
+      }
+      .mv-home-alert-info { display: flex; align-items: center; gap: 12px; }
+      .mv-home-alert-dot {
+        width: 11px; height: 11px; border-radius: 999px; background: #d97706;
+        box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.2); flex-shrink: 0;
+      }
+      .mv-home-alert-btn {
+        padding: 8px 14px; border-radius: 8px; background: #111111; color: #ffffff;
+        border: 1px solid #111111; font-size: .78rem; font-weight: 600; cursor: pointer;
+      }
       .mv-adm-inbox {
-        background: #ffffff; border: 1px solid #e5e5e5;
+        background: #ffffff; border: 1px solid #e5e5e5; border-radius: 14px;
         padding: 18px 20px; margin-bottom: 20px;
       }
       .mv-adm-head {
@@ -147,18 +163,19 @@
         gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
       }
       .mv-adm-title {
-        font-family: Georgia, serif; font-size: 1.1rem; color: #111111; margin: 0;
+        font-family: Georgia, serif; font-size: 1.12rem; color: #111111; margin: 0;
         display: flex; align-items: center; gap: 8px;
       }
       .mv-adm-badge {
         font-family: sans-serif; font-size: .7rem; font-weight: 700;
-        background: #111111; color: #ffffff; padding: 2px 9px; border-radius: 999px;
+        background: #d97706; color: #ffffff; padding: 2px 9px; border-radius: 999px;
       }
+      .mv-adm-badge.cero { background: #525252; }
       .mv-adm-grid {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px;
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
       }
       .mv-adm-card {
-        border: 1px solid #e5e5e5; padding: 14px; background: #fafafa;
+        border: 1px solid #e5e5e5; border-radius: 10px; padding: 14px; background: #fafafa;
         display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
       }
       .mv-adm-tag {
@@ -171,12 +188,16 @@
       .mv-adm-tag.vitrina { background: #e0f2fe; color: #075985; }
       .mv-adm-actions { display: flex; gap: 8px; margin-top: 6px; }
       .mv-adm-btn-ok {
-        flex: 1; padding: 8px 10px; background: #111111; color: #ffffff;
+        flex: 1; padding: 8px 10px; border-radius: 6px; background: #111111; color: #ffffff;
         border: 1px solid #111111; font-size: .74rem; font-weight: 600; cursor: pointer;
       }
       .mv-adm-btn-del {
-        padding: 8px 11px; background: #ffffff; color: #b91c1c;
+        padding: 8px 11px; border-radius: 6px; background: #ffffff; color: #b91c1c;
         border: 1px solid #fca5a5; font-size: .74rem; font-weight: 600; cursor: pointer;
+      }
+      .mv-nav-pill {
+        margin-left: auto; background: #d97706; color: #ffffff;
+        font-size: .66rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
       }
     `;
     document.head.appendChild(style);
@@ -342,20 +363,36 @@
     }, true);
   }
 
-  async function renderizarBandejaAdmin(contenedorClientes) {
-    if (!contenedorClientes || !window.clienteSupabase || !window.Datos) return;
+  function actualizarBadgeSidebar(cantidad) {
+    const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
+      (el) => /\bclientes\b/i.test(el.textContent || "")
+    );
+    if (!navClientes) return;
+    let pill = navClientes.querySelector(".mv-nav-pill");
+    if (cantidad > 0) {
+      if (!pill) {
+        pill = document.createElement("span");
+        pill.className = "mv-nav-pill";
+        navClientes.appendChild(pill);
+      }
+      pill.textContent = `+${cantidad}`;
+      pill.title = `${cantidad} pre-cliente(s) por confirmar`;
+    } else if (pill) {
+      pill.remove();
+    }
+  }
+
+  async function renderizarBandejaAdmin(contenedorDestino, modoVista) {
+    if (!contenedorDestino || !window.clienteSupabase || !window.Datos) return;
     inyectarEstilosPreperfil();
 
-    let box = document.getElementById("mv-admin-preperfiles");
+    const boxId = modoVista === "inicio" ? "mv-inicio-preperfiles" : "mv-admin-preperfiles";
+    let box = document.getElementById(boxId);
     if (!box) {
       box = document.createElement("section");
-      box.id = "mv-admin-preperfiles";
-      box.className = "mv-adm-inbox";
-      contenedorClientes.prepend(box);
+      box.id = boxId;
+      contenedorDestino.prepend(box);
     }
-
-    box.innerHTML = `<div class="mv-adm-head"><h3 class="mv-adm-title">Pre-perfiles por confirmar (Vitrina)</h3></div>
-      <p style="font-size:.82rem;color:#525252;margin:0;">Cargando solicitudes de la vitrina...</p>`;
 
     try {
       const [{ data: solicitudes, error }, clientesOficiales] = await Promise.all([
@@ -369,33 +406,70 @@
 
       if (error) throw error;
       const lista = Array.isArray(solicitudes) ? solicitudes : [];
+      actualizarBadgeSidebar(lista.length);
+
+      const alertaHtml = lista.length > 0
+        ? `<div class="mv-home-alert" role="status">
+            <div class="mv-home-alert-info">
+              <span class="mv-home-alert-dot"></span>
+              <div>
+                <strong style="font-size:.9rem;color:#78350f;">
+                  ¡Aviso! Tienes ${lista.length} ${lista.length === 1 ? "posible cliente nuevo" : "posibles clientes nuevos"} desde la vitrina
+                </strong>
+                <div style="font-size:.78rem;color:#92400e;margin-top:2px;">
+                  ${esc(lista.map((s) => s.nombre).join(", "))} — Confírmalos para darlos de alta o bórralos si no concretaron.
+                </div>
+              </div>
+            </div>
+            ${
+              modoVista === "inicio"
+                ? `<button type="button" class="mv-home-alert-btn" id="mv-go-clientes-btn">Ir a Clientes</button>`
+                : ""
+            }
+          </div>`
+        : "";
 
       box.innerHTML = `
-        <div class="mv-adm-head">
-          <h3 class="mv-adm-title">
-            Pre-perfiles por confirmar (Vitrina)
-            <span class="mv-adm-badge">${lista.length}</span>
-          </h3>
-          <button type="button" class="boton boton-chico" id="mv-adm-refresh">Actualizar</button>
+        ${alertaHtml}
+        <div class="mv-adm-inbox">
+          <div class="mv-adm-head">
+            <h3 class="mv-adm-title">
+              Pre-clientes por confirmar (Vitrina)
+              <span class="mv-adm-badge ${lista.length === 0 ? "cero" : ""}">${lista.length}</span>
+            </h3>
+            <button type="button" class="boton boton-chico" id="mv-adm-refresh-${modoVista}">Actualizar</button>
+          </div>
+          ${
+            lista.length === 0
+              ? `<p style="font-size:.83rem;color:#737373;margin:0;">Sin pre-clientes pendientes. Cuando alguien envíe su carrito por WhatsApp aparecerá aquí.</p>`
+              : `<div class="mv-adm-grid" id="mv-adm-grid-${modoVista}"></div>`
+          }
         </div>
-        ${
-          lista.length === 0
-            ? `<p style="font-size:.83rem;color:#737373;margin:0;">No hay solicitudes pendientes desde la vitrina. Los clientes nuevos aparecerán aquí antes de darse de alta.</p>`
-            : `<div class="mv-adm-grid" id="mv-adm-grid"></div>`
-        }
       `;
 
-      box.querySelector("#mv-adm-refresh").addEventListener("click", () => renderizarBandejaAdmin(contenedorClientes));
+      const goBtn = box.querySelector("#mv-go-clientes-btn");
+      if (goBtn) {
+        goBtn.addEventListener("click", () => {
+          const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
+            (el) => /\bclientes\b/i.test(el.textContent || "")
+          );
+          if (navClientes) navClientes.click();
+        });
+      }
+
+      box.querySelector(`#mv-adm-refresh-${modoVista}`).addEventListener("click", () =>
+        renderizarBandejaAdmin(contenedorDestino, modoVista)
+      );
       if (!lista.length) return;
 
-      const grid = box.querySelector("#mv-adm-grid");
+      const grid = box.querySelector(`#mv-adm-grid-${modoVista}`);
       lista.forEach((sol) => {
         const wa10 = ultimos10(sol.contacto_whatsapp);
         const yaEsCliente = (clientesOficiales || []).find((c) => ultimos10(c.contactoWhatsapp) === wa10);
         const items = Array.isArray(sol.items) ? sol.items : [];
         const detallePiezas = items.length
           ? items.map((i) => `${i.cantidad}× ${esc(i.nombrePieza)}`).join("<br>")
-          : esc(sol.resumen_texto || "Consulta general");
+          : esc(sol.resumen_texto || "Consulta desde vitrina");
 
         const card = document.createElement("article");
         card.className = "mv-adm-card";
@@ -405,7 +479,7 @@
               ${
                 yaEsCliente
                   ? `<span class="mv-adm-tag existente">Cliente ya registrado</span>`
-                  : `<span class="mv-adm-tag nuevo">Nuevo prospecto</span>`
+                  : `<span class="mv-adm-tag nuevo">Posible cliente</span>`
               }
               ${sol.es_cuenta_vitrina ? `<span class="mv-adm-tag vitrina">Cuenta Vitrina</span>` : ""}
             </div>
@@ -491,11 +565,7 @@
               })
               .eq("id", sol.id);
 
-            const navClientes = Array.from(document.querySelectorAll("button, a")).find(
-              (el) => (el.textContent || "").trim().toLowerCase() === "clientes"
-            );
-            if (navClientes) navClientes.click();
-            else renderizarBandejaAdmin(contenedorClientes);
+            renderizarBandejaAdmin(contenedorDestino, modoVista);
           } catch (err) {
             btn.disabled = false;
             btn.textContent = "Reintentar";
@@ -513,23 +583,39 @@
           }
           btn.disabled = true;
           await window.clienteSupabase.from("solicitudes_vitrina").delete().eq("id", sol.id);
-          renderizarBandejaAdmin(contenedorClientes);
+          renderizarBandejaAdmin(contenedorDestino, modoVista);
         });
 
         grid.appendChild(card);
       });
     } catch (e) {
-      box.innerHTML = `<p style="font-size:.82rem;color:#b91c1c;margin:0;">Error al cargar pre-perfiles: ${esc(e.message || e)}</p>`;
+      box.innerHTML = `<div class="mv-adm-inbox"><p style="font-size:.82rem;color:#b91c1c;margin:0;">Error al cargar pre-clientes: ${esc(e.message || e)}</p></div>`;
     }
   }
 
   function iniciarBandejaAdmin() {
     const revisarPantalla = () => {
+      // 1. Vista Clientes
       const inputNombre = document.getElementById("cli-nombre");
-      if (!inputNombre) return;
-      const contenedor = inputNombre.closest("main, .contenido, #app, body") || inputNombre.parentElement;
-      if (contenedor && !document.getElementById("mv-admin-preperfiles")) {
-        renderizarBandejaAdmin(contenedor);
+      if (inputNombre) {
+        const contClientes = inputNombre.closest("main, .contenido, #app, body") || inputNombre.parentElement;
+        if (contClientes && !document.getElementById("mv-admin-preperfiles")) {
+          renderizarBandejaAdmin(contClientes, "clientes");
+        }
+        return;
+      }
+
+      // 2. Vista Inicio (dashboard con "Alta joyería con precisión artesanal")
+      const textoBody = document.body ? document.body.textContent || "" : "";
+      if (textoBody.includes("Alta joyería con precisión artesanal")) {
+        const mainArea = document.querySelector("main") ||
+          Array.from(document.querySelectorAll("div, section")).find((el) =>
+            (el.textContent || "").includes("Alta joyería con precisión artesanal") &&
+            (el.textContent || "").includes("CARTERA")
+          );
+        if (mainArea && !document.getElementById("mv-inicio-preperfiles")) {
+          renderizarBandejaAdmin(mainArea, "inicio");
+        }
       }
     };
 
