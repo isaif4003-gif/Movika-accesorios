@@ -382,8 +382,19 @@
     }
   }
 
-  async function renderizarBandejaAdmin(contenedorDestino, modoVista) {
-    if (!contenedorDestino || !window.clienteSupabase || !window.Datos) return;
+  async function consultarSolicitudesPendientes() {
+    if (!window.clienteSupabase) return null;
+    const { data, error } = await window.clienteSupabase
+      .from("solicitudes_vitrina")
+      .select("*")
+      .eq("estado", "por_confirmar")
+      .order("creado_en", { ascending: false });
+    if (error) throw error;
+    return Array.isArray(data) ? data : [];
+  }
+
+  async function renderizarBandejaAdmin(contenedorDestino, modoVista, forzarConsulta) {
+    if (!contenedorDestino || !window.clienteSupabase) return;
     inyectarEstilosPreperfil();
 
     const boxId = modoVista === "inicio" ? "mv-inicio-preperfiles" : "mv-admin-preperfiles";
@@ -394,18 +405,21 @@
       contenedorDestino.prepend(box);
     }
 
+    if (forzarConsulta || !box.dataset.cargadoInicial) {
+      box.dataset.cargadoInicial = "1";
+    }
+
     try {
-      const [{ data: solicitudes, error }, clientesOficiales] = await Promise.all([
-        window.clienteSupabase
-          .from("solicitudes_vitrina")
-          .select("*")
-          .eq("estado", "por_confirmar")
-          .order("creado_en", { ascending: false }),
-        window.Datos.obtenerClientes()
+      const clientesPromise = window.Datos && typeof window.Datos.obtenerClientes === "function"
+        ? window.Datos.obtenerClientes().catch(() => [])
+        : Promise.resolve([]);
+
+      const [lista, clientesOficiales] = await Promise.all([
+        consultarSolicitudesPendientes(),
+        clientesPromise
       ]);
 
-      if (error) throw error;
-      const lista = Array.isArray(solicitudes) ? solicitudes : [];
+      if (!lista) return;
       actualizarBadgeSidebar(lista.length);
 
       const alertaHtml = lista.length > 0
@@ -458,7 +472,7 @@
       }
 
       box.querySelector(`#mv-adm-refresh-${modoVista}`).addEventListener("click", () =>
-        renderizarBandejaAdmin(contenedorDestino, modoVista)
+        renderizarBandejaAdmin(contenedorDestino, modoVista, true)
       );
       if (!lista.length) return;
 
@@ -565,7 +579,7 @@
               })
               .eq("id", sol.id);
 
-            renderizarBandejaAdmin(contenedorDestino, modoVista);
+            renderizarBandejaAdmin(contenedorDestino, modoVista, true);
           } catch (err) {
             btn.disabled = false;
             btn.textContent = "Reintentar";
@@ -583,7 +597,7 @@
           }
           btn.disabled = true;
           await window.clienteSupabase.from("solicitudes_vitrina").delete().eq("id", sol.id);
-          renderizarBandejaAdmin(contenedorDestino, modoVista);
+          renderizarBandejaAdmin(contenedorDestino, modoVista, true);
         });
 
         grid.appendChild(card);
@@ -594,18 +608,29 @@
   }
 
   function iniciarBandejaAdmin() {
+    let ultimoModoDetectado = "";
+    let reintentosSupabase = 0;
+
     const revisarPantalla = () => {
-      // 1. Vista Clientes
-      const inputNombre = document.getElementById("cli-nombre");
-      if (inputNombre) {
-        const contClientes = inputNombre.closest("main, .contenido, #app, body") || inputNombre.parentElement;
-        if (contClientes && !document.getElementById("mv-admin-preperfiles")) {
-          renderizarBandejaAdmin(contClientes, "clientes");
+      if (!window.clienteSupabase) {
+        if (reintentosSupabase < 40) {
+          reintentosSupabase++;
+          setTimeout(revisarPantalla, 250);
         }
         return;
       }
 
-      // 2. Vista Inicio (dashboard con "Alta joyería con precisión artesanal")
+      const inputNombre = document.getElementById("cli-nombre");
+      if (inputNombre) {
+        const contClientes = inputNombre.closest("main, .contenido, #app, body") || inputNombre.parentElement;
+        const esNuevaMontura = !document.getElementById("mv-admin-preperfiles");
+        if (contClientes && (esNuevaMontura || ultimoModoDetectado !== "clientes")) {
+          ultimoModoDetectado = "clientes";
+          renderizarBandejaAdmin(contClientes, "clientes", true);
+        }
+        return;
+      }
+
       const textoBody = document.body ? document.body.textContent || "" : "";
       if (textoBody.includes("Alta joyería con precisión artesanal")) {
         const mainArea = document.querySelector("main") ||
@@ -613,15 +638,27 @@
             (el.textContent || "").includes("Alta joyería con precisión artesanal") &&
             (el.textContent || "").includes("CARTERA")
           );
-        if (mainArea && !document.getElementById("mv-inicio-preperfiles")) {
-          renderizarBandejaAdmin(mainArea, "inicio");
+        const esNuevaMontura = !document.getElementById("mv-inicio-preperfiles");
+        if (mainArea && (esNuevaMontura || ultimoModoDetectado !== "inicio")) {
+          ultimoModoDetectado = "inicio";
+          renderizarBandejaAdmin(mainArea, "inicio", true);
         }
+        return;
       }
+
+      // Si el usuario navegó a un cliente específico, pedido o catálogo, resetear marca para consultar al volver a Inicio
+      ultimoModoDetectado = "otra";
     };
 
-    const obs = new MutationObserver(revisarPantalla);
+    const obs = new MutationObserver(() => {
+      clearTimeout(revisarPantalla._t);
+      revisarPantalla._t = setTimeout(revisarPantalla, 120);
+    });
     obs.observe(document.body, { childList: true, subtree: true });
-    setTimeout(revisarPantalla, 500);
+
+    window.addEventListener("hashchange", revisarPantalla);
+    window.addEventListener("popstate", revisarPantalla);
+    setTimeout(revisarPantalla, 200);
   }
 
   if (document.readyState === "loading") {
