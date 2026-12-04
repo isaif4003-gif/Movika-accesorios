@@ -163,3 +163,81 @@
     setTimeout(activarServicioYBusqueda, 450);
   }
 })();
+
+(function () {
+  function ajustarEsquinaDerechaPC() {
+    const fixedEls = Array.from(document.querySelectorAll("*")).filter((el) => {
+      if (el.id === "mv-chat-launcher" || el.id === "mv-chat-panel" || el.id === "mv-spot-backdrop") return false;
+      const st = window.getComputedStyle(el);
+      if (st.position !== "fixed") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.height > 20 && r.right > window.innerWidth - 160 && r.bottom > window.innerHeight - 240;
+    });
+
+    let gemaEl = null;
+    let precioPillEl = null;
+
+    fixedEls.forEach((el) => {
+      const txt = (el.textContent || "").toUpperCase();
+      if (txt.includes("GEMA")) gemaEl = el;
+      else if (txt.includes("MXN") || txt.includes("$")) precioPillEl = el;
+    });
+
+    if (window.innerWidth >= 769) {
+      if (precioPillEl) {
+        precioPillEl.style.bottom = "20px";
+        precioPillEl.style.right = "24px";
+        precioPillEl.style.zIndex = "95";
+      }
+      if (gemaEl) {
+        const altoPill = precioPillEl ? Math.ceil(precioPillEl.getBoundingClientRect().height) : 48;
+        gemaEl.style.bottom = (altoPill + 34) + "px";
+        gemaEl.style.right = "24px";
+        gemaEl.style.zIndex = "96";
+      }
+    } else {
+      if (precioPillEl) { precioPillEl.style.bottom = ""; precioPillEl.style.right = ""; }
+      if (gemaEl) { gemaEl.style.bottom = ""; gemaEl.style.right = ""; }
+    }
+  }
+
+  function estilizarHoverServicioCliente() {
+    if (!document.getElementById("mv-servicio-hover-css")) {
+      const style = document.createElement("style");
+      style.id = "mv-servicio-hover-css";
+      style.textContent = `
+        .mv-srv-item {
+          color: #57534e !important;
+          transition: color .18s ease, transform .18s ease !important;
+          display: inline-block;
+        }
+        .mv-srv-item:hover, .mv-srv-item:focus-visible {
+          color: #111111 !important;
+          font-weight: 600 !important;
+          transform: translateX(3px);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    document.querySelectorAll("a, button, li, span, p").forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || "").toLowerCase();
+      if (t.includes("guía de tallas") || t.includes("cuidado de plata") || t.includes("puntos de entrega")) {
+        el.classList.add("mv-srv-item");
+      }
+    });
+  }
+
+  function ejecutarAjustes() {
+    ajustarEsquinaDerechaPC();
+    estilizarHoverServicioCliente();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(ejecutarAjustes, 550));
+  } else {
+    setTimeout(ejecutarAjustes, 550);
+  }
+  window.addEventListener("resize", ajustarEsquinaDerechaPC);
+})();
