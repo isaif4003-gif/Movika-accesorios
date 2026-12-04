@@ -95,13 +95,9 @@
           text-decoration: none !important;
           border-bottom: none !important;
         }
-        .mv-link-vertical {
-          display: inline-block;
-        }
+        .mv-link-vertical { display: inline-block; }
         .mv-link-vertical:hover,
-        .mv-link-vertical:focus-visible {
-          transform: translateX(4px) !important;
-        }
+        .mv-link-vertical:focus-visible { transform: translateX(4px) !important; }
       `;
       document.head.appendChild(style);
     }
@@ -155,24 +151,39 @@
 
     if (gemaEl && !gemaEl.dataset.mvDragGuard) {
       gemaEl.dataset.mvDragGuard = "1";
-      const iniciarInteraccionGema = (ev) => {
-        ev.stopPropagation();
-        let bloqueado = false;
-        const bloquearSiguienteClick = (clickEv) => {
-          if (bloqueado) return;
-          bloqueado = true;
-          clickEv.preventDefault();
-          clickEv.stopPropagation();
-          clickEv.stopImmediatePropagation();
+      gemaEl.style.touchAction = "none";
+
+      gemaEl.addEventListener("pointerdown", (ev) => {
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        let arrastro = false;
+
+        const onMove = (mEv) => {
+          if (Math.hypot(mEv.clientX - startX, mEv.clientY - startY) > 4) {
+            arrastro = true;
+          }
         };
-        window.addEventListener("click", bloquearSiguienteClick, { capture: true, once: true });
-        const limpiar = () => setTimeout(() => window.removeEventListener("click", bloquearSiguienteClick, { capture: true }), 350);
-        window.addEventListener("pointerup", limpiar, { once: true });
-        window.addEventListener("mouseup", limpiar, { once: true });
-      };
-      gemaEl.addEventListener("pointerdown", iniciarInteraccionGema, { capture: true });
-      gemaEl.addEventListener("mousedown", iniciarInteraccionGema, { capture: true });
-      gemaEl.addEventListener("click", (e) => e.stopPropagation(), { capture: true });
+
+        const onUp = (uEv) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          const soltoFuera = !gemaEl.contains(uEv.target);
+          if (arrastro || soltoFuera) {
+            const evitarClickFondo = (cEv) => {
+              if (!gemaEl.contains(cEv.target)) {
+                cEv.preventDefault();
+                cEv.stopPropagation();
+                cEv.stopImmediatePropagation();
+              }
+            };
+            window.addEventListener("click", evitarClickFondo, { capture: true, once: true });
+            setTimeout(() => window.removeEventListener("click", evitarClickFondo, { capture: true }), 250);
+          }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
     }
 
     if (window.innerWidth >= 769) {
