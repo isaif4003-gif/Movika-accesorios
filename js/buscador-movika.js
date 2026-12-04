@@ -41,19 +41,26 @@
       const img = el.querySelector("img");
       const txt = el.textContent || "";
       const r = el.getBoundingClientRect();
-      return img && /\$\s*\d/.test(txt) && r.width >= 160 && r.width <= 420 && r.height >= 220 && r.height <= 620;
+      return img && /\$\s*\d/.test(txt) && r.width >= 160 && r.width <= 430 && r.height >= 220 && r.height <= 640;
     });
 
     const vistos = new Set();
     const lista = [];
+
     tarjetas.forEach((card, idx) => {
       const imgEl = card.querySelector("img");
+      const headingEl = card.querySelector("h2, h3, h4, [class*='titulo'], [class*='nombre']");
       const lineas = (card.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
       const precioLinea = lineas.find((l) => /^\$\s*[\d,.]+/.test(l)) || "$0";
       const precioNum = Number(precioLinea.replace(/[^0-9.]/g, "")) || 0;
-      const nombre = lineas.find(
-        (l) => !/^(nuevo|plata ley|agregar|whatsapp|\$|detalle|ver )/i.test(l) && l.length >= 4
-      ) || "Pieza Movika";
+
+      let nombre = headingEl ? headingEl.textContent.trim() : "";
+      if (!nombre || nombre.length < 4) {
+        nombre = lineas.find(
+          (l) => !/^(nuevo|plata ley|plata 925|collar|anillo|arete|pulsera|agregar|whatsapp|\$|detalle|ver )/i.test(l) && l.length >= 5
+        ) || lineas[0] || "Pieza Movika";
+      }
+
       const key = norm(nombre);
       if (vistos.has(key)) return;
       vistos.add(key);
@@ -75,12 +82,20 @@
         domRef: card
       });
     });
+
     return lista;
   }
 
   async function cargarProductos() {
-    if (Array.isArray(cacheProductos) && cacheProductos.length) return cacheProductos;
     const delDom = extraerDesdeDOM();
+    if (Array.isArray(cacheProductos) && cacheProductos.length) {
+      delDom.forEach((d) => {
+        const hit = cacheProductos.find((c) => norm(c.nombre) === norm(d.nombre));
+        if (hit && d.domRef) hit.domRef = d.domRef;
+      });
+      return cacheProductos;
+    }
+
     let deApi = [];
     try {
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
@@ -89,15 +104,17 @@
       if (resp.ok) {
         const rows = await resp.json();
         if (Array.isArray(rows)) {
-          deApi = rows.map((r) => ({
-            id: r.id,
-            nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
-            categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
-            precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
-            material: r.material_personalizable || r.materialPersonalizable || r.material || "Plata Ley 925",
-            descripcion: r.descripcion || "",
-            imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
-          }));
+          deApi = rows
+            .filter((r) => Number(r.stock ?? r.existencias ?? 1) > 0)
+            .map((r) => ({
+              id: r.id,
+              nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
+              categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
+              precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
+              material: r.material_personalizable || r.materialPersonalizable || r.material || "Plata Ley 925",
+              descripcion: r.descripcion || "",
+              imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
+            }));
         }
       }
     } catch (_) {}
@@ -106,8 +123,13 @@
     [...delDom, ...deApi].forEach((item) => {
       const k = norm(item.nombre);
       if (!mapa.has(k)) mapa.set(k, item);
-      else if (!mapa.get(k).domRef && item.domRef) mapa.get(k).domRef = item.domRef;
+      else {
+        const prev = mapa.get(k);
+        if (!prev.domRef && item.domRef) prev.domRef = item.domRef;
+        if ((!prev.imagen || prev.imagen === IMG_FALLBACK) && item.imagen) prev.imagen = item.imagen;
+      }
     });
+
     cacheProductos = Array.from(mapa.values());
     return cacheProductos;
   }
@@ -117,6 +139,16 @@
     const style = document.createElement("style");
     style.id = "mv-movika-search-css";
     style.textContent = `
+      .mv-lupa-trigger {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 38px; height: 38px; border-radius: 999px;
+        background: transparent; border: 1px solid transparent;
+        color: #111111; cursor: pointer;
+        transition: background .2s ease, border-color .2s ease, transform .2s ease;
+      }
+      .mv-lupa-trigger:hover {
+        background: #f5f4f0; border-color: #e6e3de; transform: scale(1.04);
+      }
       .mv-srch-overlay {
         position: fixed; left: 0; right: 0; bottom: 0; top: 108px;
         z-index: 115; background: rgba(17, 17, 17, 0.34);
@@ -127,18 +159,39 @@
         width: 100%; background: #ffffff;
         border-top: 1px solid #e6e3de; border-bottom: 1px solid #e6e3de;
         box-shadow: 0 24px 48px rgba(0, 0, 0, 0.14);
-        max-height: calc(100vh - 120px); overflow: hidden;
+        max-height: calc(100vh - 114px); overflow: hidden;
         display: flex; flex-direction: column;
       }
+      .mv-srch-input-band {
+        background: #faf9f6; border-bottom: 1px solid #ece9e2;
+        padding: 14px 24px;
+      }
+      .mv-srch-input-wrap {
+        max-width: 1272px; margin: 0 auto;
+        display: flex; align-items: center; gap: 12px;
+        background: #ffffff; border: 1px solid #d6d3d1;
+        padding: 10px 16px; transition: border-color .2s ease;
+      }
+      .mv-srch-input-wrap:focus-within { border-color: #111111; }
+      .mv-srch-field {
+        flex: 1; border: none; outline: none; background: transparent;
+        font-size: .92rem; color: #111111; font-family: inherit;
+      }
+      .mv-srch-clear {
+        background: none; border: none; font-size: .72rem;
+        letter-spacing: .12em; text-transform: uppercase;
+        color: #78716c; cursor: pointer; display: none;
+      }
+      .mv-srch-clear.visible { display: inline-block; }
       .mv-srch-grid {
         max-width: 1320px; width: 100%; margin: 0 auto;
-        display: grid; grid-template-columns: 260px 1fr;
-        min-height: 310px; max-height: calc(100vh - 122px);
+        display: grid; grid-template-columns: 250px 1fr;
+        min-height: 290px; max-height: calc(100vh - 185px);
       }
       .mv-srch-rail {
         background: #faf9f6; border-right: 1px solid #ece9e2;
-        padding: 24px 22px; overflow-y: auto;
-        display: flex; flex-direction: column; gap: 20px;
+        padding: 22px; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 18px;
       }
       .mv-srch-kicker {
         font-size: .68rem; font-weight: 700; letter-spacing: .16em;
@@ -157,11 +210,11 @@
         color: #111111; font-weight: 600; transform: translateX(4px);
       }
       .mv-srch-main {
-        padding: 22px 28px; overflow-y: auto; background: #ffffff;
+        padding: 20px 26px; overflow-y: auto; background: #ffffff;
       }
       .mv-srch-bar {
         display: flex; align-items: center; justify-content: space-between;
-        padding-bottom: 14px; margin-bottom: 18px;
+        padding-bottom: 12px; margin-bottom: 16px;
         border-bottom: 1px solid #efede8;
       }
       .mv-srch-status {
@@ -211,7 +264,8 @@
         .mv-srch-grid { grid-template-columns: 1fr; }
         .mv-srch-rail { display: none; }
         .mv-srch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-        .mv-srch-main { padding: 16px; }
+        .mv-srch-main { padding: 14px; }
+        .mv-srch-input-band { padding: 10px 14px; }
       }
     `;
     document.head.appendChild(style);
@@ -219,37 +273,74 @@
 
   function iniciarBuscadorMovika() {
     if (!esVitrina()) return;
-    const input = Array.from(document.querySelectorAll("input")).find((el) => {
-      if (el.id === "mv-chat-input" || el.type === "hidden" || el.type === "password") return false;
-      const meta = norm(`${el.type} ${el.id} ${el.name} ${el.className} ${el.placeholder}`);
-      return el.type === "search" || /busc|search|anillos|collares|plata/.test(meta);
-    });
-    if (!input) return;
+    const header = document.querySelector("header");
+    if (!header || document.getElementById("mv-lupa-trigger")) return;
 
     inyectarEstilosBuscador();
     cargarProductos();
 
+    // Ocultar la barra larga de texto en el encabezado dejando solo el icono de lupa
+    const oldInput = Array.from(header.querySelectorAll("input")).find((el) => el.type !== "hidden");
+    if (oldInput) {
+      const box = oldInput.closest("form, [class*='busc'], [class*='search'], div") || oldInput;
+      if (box !== header && box.querySelectorAll("a, button").length <= 2) {
+        box.style.display = "none";
+      } else {
+        oldInput.style.display = "none";
+      }
+    }
+
+    const lupaBtn = document.createElement("button");
+    lupaBtn.id = "mv-lupa-trigger";
+    lupaBtn.type = "button";
+    lupaBtn.className = "mv-lupa-trigger";
+    lupaBtn.setAttribute("aria-label", "Buscar en Movika");
+    lupaBtn.title = "Buscar piezas";
+    lupaBtn.innerHTML = `
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7.5"></circle>
+        <line x1="20.5" y1="20.5" x2="16.35" y2="16.35"></line>
+      </svg>`;
+
+    const loginAnchor = Array.from(header.querySelectorAll("a, button")).find((el) =>
+      /iniciar sesion|cuenta|favoritos|carrito/i.test(norm(el.textContent))
+    );
+    if (loginAnchor && loginAnchor.parentElement) {
+      loginAnchor.parentElement.insertBefore(lupaBtn, loginAnchor);
+    } else {
+      header.appendChild(lupaBtn);
+    }
+
     let filtroCategoria = "todas";
-    let bloqueandoScroll = false;
+    let protegerContraLogin = false;
 
-    const origScrollTo = window.scrollTo.bind(window);
-    const origScrollIntoView = Element.prototype.scrollIntoView;
-
-    window.scrollTo = function (...args) {
-      if (bloqueandoScroll) return;
-      return origScrollTo(...args);
-    };
-
-    Element.prototype.scrollIntoView = function (...args) {
-      if (bloqueandoScroll) return;
-      return origScrollIntoView.apply(this, args);
-    };
+    // Evitar que al abrir el detalle de un producto desde el buscador se active la vista de cuenta/registro
+    document.addEventListener("click", (e) => {
+      if (!protegerContraLogin) return;
+      const btn = e.target.closest("button, a");
+      if (!btn) return;
+      const t = norm(btn.textContent);
+      if (t.includes("iniciar sesion") || t.includes("favoritos") || t.includes("lista de deseos")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
 
     const overlay = document.createElement("div");
     overlay.id = "mv-spot-drawer";
     overlay.className = "mv-srch-overlay";
     overlay.innerHTML = `
-      <div class="mv-srch-drawer" role="region" aria-label="Resultados de búsqueda Movika">
+      <div class="mv-srch-drawer" role="region" aria-label="Buscador de piezas Movika">
+        <div class="mv-srch-input-band">
+          <div class="mv-srch-input-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#57534e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7.5"></circle>
+              <line x1="20.5" y1="20.5" x2="16.35" y2="16.35"></line>
+            </svg>
+            <input type="text" id="mv-drawer-input" class="mv-srch-field" placeholder="Escribe lo que buscas: anillo, collar luna, aretes, plata 925..." autocomplete="off" />
+            <button type="button" id="mv-drawer-clear" class="mv-srch-clear">Limpiar</button>
+          </div>
+        </div>
         <div class="mv-srch-grid">
           <aside class="mv-srch-rail">
             <div>
@@ -290,19 +381,23 @@
     `;
     document.body.appendChild(overlay);
 
+    const drawerInput = overlay.querySelector("#mv-drawer-input");
+    const clearBtn = overlay.querySelector("#mv-drawer-clear");
     const cardsEl = overlay.querySelector("#mv-srch-cards");
     const statusEl = overlay.querySelector("#mv-srch-status");
 
     function posicionarDebajoHeader() {
-      const header = input.closest("header") || document.querySelector("header");
-      const topPx = header ? Math.max(64, Math.round(header.getBoundingClientRect().bottom)) : 108;
+      const topPx = Math.max(60, Math.round(header.getBoundingClientRect().bottom));
       overlay.style.top = topPx + "px";
     }
 
     async function actualizarResultados() {
       posicionarDebajoHeader();
       const lista = await cargarProductos();
-      const q = norm(input.value);
+      const raw = drawerInput.value;
+      clearBtn.classList.toggle("visible", raw.trim().length > 0);
+
+      const q = norm(raw);
       const tokens = q.split(/\s+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ""));
 
       const filtrados = lista.filter((p) => {
@@ -313,12 +408,12 @@
         return norm(`${p.categoria} ${p.nombre}`).includes(filtroCategoria);
       });
 
-      const etiqueta = input.value.trim() ? `Resultados para "${input.value.trim()}"` : "Piezas seleccionadas";
+      const etiqueta = raw.trim() ? `Resultados para "${raw.trim()}"` : "Piezas disponibles";
       statusEl.textContent = `${etiqueta} (${filtrados.length})`;
 
       if (!filtrados.length) {
         cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:36px 12px;text-align:center;color:#57534e;font-size:.88rem;">
-          No encontramos piezas que coincidan con <strong>"${esc(input.value.trim())}"</strong>. Prueba con "anillo", "collar" o "plata".
+          No encontramos piezas para <strong>"${esc(raw.trim())}"</strong>. Prueba con "anillo", "collar" o "plata".
         </div>`;
         return;
       }
@@ -343,96 +438,76 @@
     function abrirDrawer() {
       overlay.classList.add("abierto");
       actualizarResultados();
+      setTimeout(() => drawerInput.focus(), 30);
     }
 
     function cerrarDrawer() {
       overlay.classList.remove("abierto");
     }
 
-    function irAArticuloEspecifico(item, rawId) {
-      bloqueandoScroll = false;
+    function abrirDetalleArticulo(item, rawId) {
       cerrarDrawer();
+      protegerContraLogin = true;
+      setTimeout(() => { protegerContraLogin = false; }, 600);
 
-      const buscarPieza = () => {
-        if (item && item.domRef && document.body.contains(item.domRef)) return item.domRef;
+      const localizarTarjeta = () => {
+        if (item && item.domRef && document.body.contains(item.domRef) && item.domRef.offsetParent !== null) {
+          return item.domRef;
+        }
         if (rawId && !String(rawId).startsWith("dom-")) {
           const porId = document.querySelector(`[data-pieza-id="${rawId}"], [data-id="${rawId}"]`);
-          if (porId) return porId;
+          if (porId && porId.offsetParent !== null) return porId;
         }
         if (item && item.nombre) {
           const objetivo = norm(item.nombre);
           const cards = Array.from(
-            document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article")
+            document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article, div")
           );
-          return cards.find(
-            (el) => !el.closest("#mv-spot-drawer, #mv-chat-panel") && norm(el.textContent).includes(objetivo)
-          ) || null;
+          return cards.find((el) => {
+            if (el.closest("#mv-spot-drawer, #mv-chat-panel, header, footer")) return false;
+            const r = el.getBoundingClientRect();
+            return r.width >= 160 && r.width <= 430 && el.querySelector("img") && norm(el.textContent).includes(objetivo);
+          }) || null;
         }
         return null;
       };
 
-      let destino = buscarPieza();
+      let destino = localizarTarjeta();
 
-      if (!destino || destino.offsetParent === null) {
-        const navCatalogo = Array.from(document.querySelectorAll("a, button, [data-vista], [data-tab]")).find((el) => {
+      // Si el usuario estaba en otra vista (ej. Inicio o Aretes), cambiar primero a "Todas las joyas"
+      if (!destino) {
+        const todasBtn = Array.from(document.querySelectorAll("a, button")).find((el) => {
           if (el.closest("#mv-spot-drawer, #mv-chat-panel, footer")) return false;
-          const t = norm(el.textContent);
-          return t === "catalogo" || t === "coleccion" || t === "joyeria" || t === "ver todo";
+          return norm(el.textContent) === "todas las joyas";
         });
-        if (navCatalogo) navCatalogo.click();
+        if (todasBtn) todasBtn.click();
       }
 
       setTimeout(() => {
-        destino = buscarPieza();
+        destino = localizarTarjeta();
         if (!destino) return;
-        origScrollIntoView.call(destino, { behavior: "smooth", block: "center" });
-        const prevOutline = destino.style.outline;
-        destino.style.outline = "2px solid #111111";
-        destino.style.outlineOffset = "4px";
-        setTimeout(() => { destino.style.outline = prevOutline; }, 1800);
-        const clickTarget = destino.querySelector("img, button, a") || destino;
-        clickTarget.click();
-      }, 120);
+        // Hacer clic unicamente en la imagen o titulo (nunca en botones de carrito o favoritos)
+        const triggerSeguro = destino.querySelector("img, h2, h3, h4, [class*='titulo'], [class*='nombre']") || destino;
+        triggerSeguro.click();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }, 140);
     }
 
-    function manejarEscritura(e) {
-      e.stopImmediatePropagation();
-      bloqueandoScroll = true;
-      clearTimeout(manejarEscritura._t);
-      manejarEscritura._t = setTimeout(() => {
-        bloqueandoScroll = false;
-      }, 450);
-
-      if (input.value.trim().length > 0) {
-        abrirDrawer();
-      } else {
-        cerrarDrawer();
-      }
-    }
-
-    ["input", "keyup", "change", "search"].forEach((evt) => {
-      input.addEventListener(evt, manejarEscritura, { capture: true });
+    lupaBtn.addEventListener("click", () => {
+      if (overlay.classList.contains("abierto")) cerrarDrawer();
+      else abrirDrawer();
     });
 
-    const formPadre = input.closest("form");
-    if (formPadre) {
-      formPadre.addEventListener("submit", (e) => {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (input.value.trim().length > 0) abrirDrawer();
-      }, { capture: true });
-    }
+    drawerInput.addEventListener("input", actualizarResultados);
+    drawerInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") cerrarDrawer();
+    });
 
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        cerrarDrawer();
-        input.blur();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (input.value.trim().length > 0) abrirDrawer();
-      }
-    }, { capture: true });
+    clearBtn.addEventListener("click", () => {
+      drawerInput.value = "";
+      actualizarResultados();
+      drawerInput.focus();
+    });
 
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay || e.target.id === "mv-srch-close") cerrarDrawer();
@@ -445,11 +520,11 @@
     overlay.querySelector("#mv-srch-sug").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-q]");
       if (!btn) return;
-      input.value = btn.dataset.q || "";
+      drawerInput.value = btn.dataset.q || "";
       filtroCategoria = "todas";
       overlay.querySelectorAll("#mv-srch-cats .mv-srch-item").forEach((el, i) => el.classList.toggle("activo", i === 0));
-      abrirDrawer();
-      input.focus();
+      actualizarResultados();
+      drawerInput.focus();
     });
 
     overlay.querySelector("#mv-srch-cats").addEventListener("click", (e) => {
@@ -465,11 +540,11 @@
       const card = e.target.closest(".mv-srch-card");
       if (!card) return;
       const item = (cardsEl._items || [])[Number(card.dataset.idx)];
-      irAArticuloEspecifico(item, card.dataset.piezaId);
+      abrirDetalleArticulo(item, card.dataset.piezaId);
     });
 
     overlay.querySelector("#mv-srch-ai-link").addEventListener("click", () => {
-      const q = input.value.trim();
+      const q = drawerInput.value.trim();
       cerrarDrawer();
       const launcher = document.getElementById("mv-chat-launcher");
       const panel = document.getElementById("mv-chat-panel");
