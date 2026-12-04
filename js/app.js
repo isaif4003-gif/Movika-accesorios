@@ -1,12 +1,13 @@
 /**
- * app.js — Pantallas de la interfaz (Clientes, Catálogo con Fotos, Nuevo Pedido, Pedidos, Métricas y Vitrina Full-Bleed Pandora Style)
+ * app.js — Pantallas de la interfaz (Clientes, Catálogo con Fotos, Nuevo Pedido, Pedidos, Métricas y Vitrina Full-Bleed)
  */
 (function () {
   "use strict";
 
   const WHATSAPP_VITRINA = "525531190259";
-  const STORAGE_CARRITO = "movika_vitrina_carrito_v1";
-  const STORAGE_DESEOS = "movika_vitrina_deseos_v1";
+  const STORAGE_CUENTAS = "movika_vitrina_cuentas_v1";
+  const STORAGE_SESION_ACTUAL = "movika_vitrina_sesion_v1";
+  const STORAGE_CARRITO_INVITADO = "movika_vitrina_carrito_invitado_v1";
 
   const FOTOS_JOYERIA = {
     Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=1400&q=85",
@@ -16,7 +17,6 @@
     General: "https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=1800&q=85",
   };
 
-  // Segunda fotografía por categoría (vista puesta / detalle) para hover y galería de detalle
   const FOTOS_SECUNDARIAS = {
     Anillo: "https://images.unsplash.com/photo-1603561591411-07134e71a2a9?auto=format&fit=crop&w=1400&q=85",
     Collar: "https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=1400&q=85",
@@ -32,7 +32,7 @@
     Aretes: ["Par estándar"],
   };
 
-  // Piezas destacadas de muestra mientras se carga el inventario real en Supabase
+  // Piezas destacadas en Plata 925
   const PRODUCTOS_DESTACADOS_MUESTRA = [
     {
       idProducto: "dest-1",
@@ -45,28 +45,28 @@
     },
     {
       idProducto: "dest-2",
-      nombrePieza: "Collar Medalla Inicial Grabada",
+      nombrePieza: "Collar Luna y Estrellas Plata 925",
       tipoAccesorio: "Collar",
       precio: 380,
-      descripcion: "Cadena fina de eslabón clásico con medalla circular pulida a mano, ideal para grabar iniciales, fechas o símbolos especiales.",
-      materialPersonalizable: "Plata 925 / Chapa de Oro 18k",
+      descripcion: "Cadena fina de eslabón clásico en Plata 925 con dije circular celestial pulido a mano, ideal para uso diario o regalo.",
+      materialPersonalizable: "Plata 925 · 40 a 55 cm",
       esMuestra: true,
     },
     {
       idProducto: "dest-3",
-      nombrePieza: "Aretes Broquel Constelación",
+      nombrePieza: "Aretes Broquel Constelación Plata 925",
       tipoAccesorio: "Aretes",
       precio: 290,
-      descripcion: "Par minimalista con micro-circonias engastadas y broche de seguridad cómodo para llevar todo el día.",
+      descripcion: "Par minimalista elaborado en Plata 925 con micro-circonias engastadas y broche de seguridad cómodo para llevar todo el día.",
       materialPersonalizable: "Plata 925",
       esMuestra: true,
     },
     {
       idProducto: "dest-4",
-      nombrePieza: "Pulsera Eslabones Corazón Clásico",
+      nombrePieza: "Pulsera Eslabones Corazón Clásico Plata 925",
       tipoAccesorio: "Pulsera",
       precio: 490,
-      descripcion: "Brazalete articulado con broche de corazón pulido y extensión ajustable, listo para regalar en estuche Movika.",
+      descripcion: "Brazalete articulado en Plata 925 con broche de corazón pulido y extensión ajustable, con opción de bolsa de regalo Movika.",
       materialPersonalizable: "Plata 925 · 17 a 20 cm",
       esMuestra: true,
     },
@@ -159,8 +159,147 @@
     } catch (_) {}
   }
 
+  function inyectarEstilosVitrinaExtra() {
+    if (document.getElementById("movika-vitrina-extra-css")) return;
+    const style = document.createElement("style");
+    style.id = "movika-vitrina-extra-css";
+    style.textContent = `
+      /* Menú superior: solo se remarca en negro el elemento sobre el que pasas o el activo */
+      .pd-cat-link {
+        position: relative;
+        color: #57534e !important;
+        border-bottom: 2px solid transparent !important;
+        transition: color 0.16s ease, border-color 0.16s ease;
+      }
+      .pd-cat-link:hover,
+      .pd-cat-link:focus-visible {
+        color: #111111 !important;
+        border-bottom-color: #111111 !important;
+      }
+      .pd-cat-link.activa {
+        color: #111111 !important;
+        border-bottom-color: #111111 !important;
+        font-weight: 700;
+      }
+      .pd-cat-bar:hover .pd-cat-link.activa:not(:hover) {
+        color: #57534e !important;
+        border-bottom-color: transparent !important;
+      }
+
+      /* Subvistas dedicadas de pantalla completa (Catálogo, Lista de deseos, Carrito, Cuenta) */
+      .pd-subview {
+        min-height: calc(100vh - var(--pd-nav-h, 108px));
+        background: #ffffff;
+        padding: clamp(24px, 4vw, 48px) clamp(18px, 5vw, 64px) 72px;
+      }
+      .pd-subview-inner {
+        max-width: 1320px;
+        margin: 0 auto;
+      }
+      .pd-subview-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        padding-bottom: 20px;
+        margin-bottom: 28px;
+        border-bottom: 1px solid #e7e2d8;
+      }
+      .pd-subview-kicker {
+        display: block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--aqua-oscuro, #0e7490);
+        margin-bottom: 6px;
+      }
+      .pd-subview-title {
+        font-family: var(--fuente-serif, Georgia, serif);
+        font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+        letter-spacing: 0.04em;
+        margin: 0;
+        color: #111111;
+      }
+
+      /* Etiqueta flotante de pieza en imágenes del escaparate */
+      .pd-stage-piece-badge {
+        position: absolute;
+        bottom: 22px;
+        right: 24px;
+        z-index: 4;
+        background: rgba(255, 255, 255, 0.94);
+        color: #111111;
+        padding: 10px 16px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        border: 1px solid rgba(17, 17, 17, 0.14);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+        transition: transform 0.2s ease, background 0.2s ease;
+      }
+      .pd-stage-piece-badge:hover {
+        transform: translateY(-2px);
+        background: #ffffff;
+      }
+      .pd-sbc-frame {
+        position: relative;
+      }
+      .pd-sbc-caption {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 14px;
+        background: rgba(255, 255, 255, 0.94);
+        color: #111111;
+        padding: 10px 14px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Layout de Carrito completo */
+      .pd-full-cart-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+        gap: 32px;
+        align-items: start;
+      }
+      @media (max-width: 860px) {
+        .pd-full-cart-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .pd-cart-summary-card {
+        background: #faf9f6;
+        border: 1px solid #e7e2d8;
+        padding: 26px;
+        position: sticky;
+        top: calc(var(--pd-nav-h, 108px) + 20px);
+      }
+      .pd-account-card {
+        max-width: 480px;
+        margin: 12px auto 0;
+        background: #faf9f6;
+        border: 1px solid #e7e2d8;
+        padding: clamp(24px, 4vw, 36px);
+      }
+      .pd-account-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   // ==================================================================
-  // VITRINA PÚBLICA (?vitrina) · STICKY CORTINAS + VISTA DETALLE PIEZA
+  // VITRINA PÚBLICA (?vitrina) · VISTAS SEPARADAS + CUENTA CLIENTE
   // ==================================================================
 
   const TEMA_POR_TIPO = {
@@ -174,58 +313,113 @@
   const MEGA_MENU_INFO = {
     Novedades: {
       col1Titulo: "Destacados",
-      col1Items: ["Recién llegados", "Piezas más pedidas", "Personalizables a medida", "Regalos por menos de $450"],
-      col2Titulo: "Materiales",
-      col2Items: ["Plata 925", "Chapa de Oro 18k", "Acero Inoxidable", "Circonia Brillante"],
-      card1: { titulo: "Nueva Colección Atelier", tipo: "", foto: FOTOS_JOYERIA.General },
-      card2: { titulo: "Anillos de Promesa", tipo: "Anillo", foto: FOTOS_JOYERIA.Anillo },
+      col1Items: ["Recién llegados", "Piezas más pedidas", "Opciones para regalo", "Regalos por menos de $450"],
+      col2Titulo: "Material",
+      col2Items: ["Plata 925 Auténtica", "Acabado Pulido Espejo", "Plata 925 con Circonia"],
+      card1: { titulo: "Nueva Colección Plata 925", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
+      card2: { titulo: "Anillos de Promesa", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
     },
     Anillo: {
       col1Titulo: "Estilos de Anillos",
       col1Items: ["Anillos Solitarios", "Anillos de Promesa", "Anillos Combinables", "Anillos Minimalistas"],
-      col2Titulo: "Metal",
-      col2Items: ["Plata 925", "Acabado Oro Rosa", "Chapa de Oro"],
-      card1: { titulo: "Brillo en Plata 925", tipo: "Anillo", foto: FOTOS_JOYERIA.Anillo },
-      card2: { titulo: "Detalles Eternos", tipo: "", foto: FOTOS_JOYERIA.General },
+      col2Titulo: "Material",
+      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
+      card1: { titulo: "Brillo en Plata 925", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
+      card2: { titulo: "Ver todas las joyas", tipo: "", navKey: "todas", foto: FOTOS_JOYERIA.General },
     },
     Collar: {
       col1Titulo: "Estilos de Collares",
-      col1Items: ["Medallas Grabadas", "Iniciales Personalizadas", "Cadenas Ligeras", "Dijes Simbólicos"],
-      col2Titulo: "Metal",
-      col2Items: ["Plata 925", "Chapa de Oro 18k", "Acero Inoxidable"],
-      card1: { titulo: "Collares con Inicial", tipo: "Collar", foto: FOTOS_JOYERIA.Collar },
-      card2: { titulo: "Regalos Inolvidables", tipo: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
+      col1Items: ["Collares Minimalistas", "Dijes Celestiales", "Cadenas Clásicas", "Sets de Regalo"],
+      col2Titulo: "Material",
+      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
+      card1: { titulo: "Collares Plata 925", tipo: "Collar", navKey: "Collar", foto: FOTOS_JOYERIA.Collar },
+      card2: { titulo: "Pulseras Plata 925", tipo: "Pulsera", navKey: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
     },
     Aretes: {
       col1Titulo: "Estilos de Aretes",
       col1Items: ["Broqueles Sutiles", "Arracadas Clásicas", "Aretes Colgantes", "Sets de Regalo"],
-      col2Titulo: "Metal",
-      col2Items: ["Plata 925", "Chapa de Oro", "Acabado Perlado"],
-      card1: { titulo: "Luz en cada ángulo", tipo: "Aretes", foto: FOTOS_JOYERIA.Aretes },
-      card2: { titulo: "Colección Clásica", tipo: "Anillo", foto: FOTOS_JOYERIA.Anillo },
+      col2Titulo: "Material",
+      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
+      card1: { titulo: "Luz en cada ángulo", tipo: "Aretes", navKey: "Aretes", foto: FOTOS_JOYERIA.Aretes },
+      card2: { titulo: "Anillos Plata 925", tipo: "Anillo", navKey: "Anillo", foto: FOTOS_JOYERIA.Anillo },
     },
     Pulsera: {
       col1Titulo: "Estilos de Pulseras",
-      col1Items: ["Pulseras Ajustables", "Brazaletes para Dijes", "Pulseras Grabadas", "Pulseras en Pareja"],
-      col2Titulo: "Metal",
-      col2Items: ["Plata 925", "Tejido fino con plata", "Chapa de Oro"],
-      card1: { titulo: "Historia en tu muñeca", tipo: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
-      card2: { titulo: "Dijes y Collares", tipo: "Collar", foto: FOTOS_JOYERIA.Collar },
+      col1Items: ["Pulseras Ajustables", "Brazaletes Clásicos", "Pulseras Minimalistas", "Pulseras en Pareja"],
+      col2Titulo: "Material",
+      col2Items: ["Plata 925 Auténtica", "Plata 925 con Circonia", "Acabado Pulido Espejo"],
+      card1: { titulo: "Historia en tu muñeca", tipo: "Pulsera", navKey: "Pulsera", foto: FOTOS_JOYERIA.Pulsera },
+      card2: { titulo: "Collares Plata 925", tipo: "Collar", navKey: "Collar", foto: FOTOS_JOYERIA.Collar },
     },
   };
 
   async function mostrarVitrina(contenedor) {
     const mi = ++vistaActiva;
     document.body.classList.add("modo-vitrina");
-    document.title = "MOVIKA · Joyería y Accesorios";
+    document.title = "MOVIKA · Joyería en Plata 925";
+    inyectarEstilosVitrinaExtra();
 
     let filtroActual = "";
+    let navKeyActual = "";
     let terminoBusqueda = "";
     let productosReales = [];
-    let carrito = leerStorageJSON(STORAGE_CARRITO, []);
-    let deseos = leerStorageJSON(STORAGE_DESEOS, []);
     let categoriaHoverSBC = "Anillo";
+    let vistaActual = "inicio"; // "inicio" | "catalogo" | "pieza" | "deseos" | "carrito" | "cuenta"
     let piezaSeleccionadaId = null;
+    let pendienteDeseoId = null;
+    let scrollPrevioHome = 0;
+
+    // Gestión de cuentas de cliente para conservar Lista de deseos por persona
+    let usuarioActual = leerStorageJSON(STORAGE_SESION_ACTUAL, null);
+    let carrito = usuarioActual
+      ? Array.isArray(usuarioActual.carrito)
+        ? usuarioActual.carrito
+        : []
+      : leerStorageJSON(STORAGE_CARRITO_INVITADO, []);
+    let deseos = usuarioActual && Array.isArray(usuarioActual.deseos) ? usuarioActual.deseos : [];
+
+    function normalizarIdentificadorCuenta(idRaw) {
+      return String(idRaw || "").trim().toLowerCase();
+    }
+
+    async function sincronizarCuentaNube(cuenta) {
+      if (!cuenta || !cuenta.identificador) return;
+      try {
+        if (window.Datos && typeof window.Datos.guardarCuentaVitrina === "function") {
+          await window.Datos.guardarCuentaVitrina(cuenta);
+        }
+      } catch (_) {
+        // Mantiene respaldo local si la tabla opcional aún no existe en Supabase
+      }
+    }
+
+    async function cargarCuentaNube(identificador, pin) {
+      try {
+        if (window.Datos && typeof window.Datos.obtenerCuentaVitrina === "function") {
+          return await window.Datos.obtenerCuentaVitrina(identificador, pin);
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function persistirEstadoUsuario() {
+      if (usuarioActual) {
+        usuarioActual.deseos = deseos.slice();
+        usuarioActual.carrito = carrito.slice();
+        guardarStorageJSON(STORAGE_SESION_ACTUAL, usuarioActual);
+        const cuentas = leerStorageJSON(STORAGE_CUENTAS, {});
+        cuentas[usuarioActual.identificador] = usuarioActual;
+        guardarStorageJSON(STORAGE_CUENTAS, cuentas);
+        sincronizarCuentaNube(usuarioActual);
+      } else {
+        guardarStorageJSON(STORAGE_CARRITO_INVITADO, carrito);
+      }
+    }
+
+    const urlBaseVitrina = window.location.pathname + (window.location.search || "?vitrina");
+    if (!window.history.state || !window.history.state.vistaVitrina) {
+      window.history.replaceState({ vistaVitrina: "inicio" }, "", urlBaseVitrina);
+    }
 
     contenedor.innerHTML = `
       <!-- 1. BARRA SUPERIOR FULL-WIDTH + MEGA MENÚ -->
@@ -233,7 +427,7 @@
         <div class="pd-nav-top">
           <div class="pd-logo-wrap">
             <h1 class="pd-logo" id="pd-logo-home">MOVIKA</h1>
-            <span class="pd-logo-badge">ATELIER DE JOYERÍA</span>
+            <span class="pd-logo-badge">PLATA 925 · ATELIER</span>
           </div>
 
           <div class="pd-search-box">
@@ -241,14 +435,23 @@
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input id="vit-buscar" type="search" autocomplete="off" placeholder="Buscar anillos, collares, plata 925...">
+            <input id="vit-buscar" type="search" autocomplete="off" placeholder="Buscar en el catálogo de Plata 925...">
           </div>
 
           <div class="pd-nav-actions">
+            <button type="button" class="pd-icon-btn" id="btn-abrir-cuenta" aria-label="Mi cuenta">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 20c1.8-3.6 5-5 8-5s6.2 1.4 8 5"/>
+              </svg>
+              <span id="label-cuenta">Iniciar sesión</span>
+            </button>
+
             <button type="button" class="pd-icon-btn" id="btn-abrir-deseos" aria-label="Lista de deseos">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M12 21s-7-4.35-9.33-8.36C.7 9.25 2.42 5 6.3 5c2.2 0 3.7 1.2 5.7 3.1C14 6.2 15.5 5 17.7 5c3.88 0 5.6 4.25 3.63 7.64C19 16.65 12 21 12 21z"/>
               </svg>
+              <span>Deseos</span>
               <span class="pd-badge-count" id="badge-deseos">0</span>
             </button>
 
@@ -262,7 +465,7 @@
             </button>
 
             <a class="pd-icon-btn" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
-              "Hola Movika Accesorios, me gustaría recibir asesoría sobre sus piezas."
+              "Hola Movika Accesorios, me gustaría recibir asesoría sobre sus piezas en Plata 925."
             )}" target="_blank" rel="noopener">
               <span>WhatsApp &nearr;</span>
             </a>
@@ -270,39 +473,40 @@
         </div>
 
         <nav class="pd-cat-bar" aria-label="Categorías principales">
-          <button type="button" class="pd-cat-link" data-mega="Novedades" data-filtro="">Novedades</button>
-          <button type="button" class="pd-cat-link" data-mega="Novedades" data-filtro="">Regalos</button>
-          <button type="button" class="pd-cat-link activa" data-filtro="">Todas las joyas</button>
-          <button type="button" class="pd-cat-link" data-mega="Anillo" data-filtro="Anillo">Anillos</button>
-          <button type="button" class="pd-cat-link" data-mega="Collar" data-filtro="Collar">Collares</button>
-          <button type="button" class="pd-cat-link" data-mega="Aretes" data-filtro="Aretes">Aretes</button>
-          <button type="button" class="pd-cat-link" data-mega="Pulsera" data-filtro="Pulsera">Pulseras</button>
+          <button type="button" class="pd-cat-link" data-nav-key="novedades" data-mega="Novedades" data-filtro="">Novedades</button>
+          <button type="button" class="pd-cat-link" data-nav-key="regalos" data-mega="Novedades" data-filtro="">Regalos</button>
+          <button type="button" class="pd-cat-link" data-nav-key="todas" data-filtro="">Todas las joyas</button>
+          <button type="button" class="pd-cat-link" data-nav-key="Anillo" data-mega="Anillo" data-filtro="Anillo">Anillos</button>
+          <button type="button" class="pd-cat-link" data-nav-key="Collar" data-mega="Collar" data-filtro="Collar">Collares</button>
+          <button type="button" class="pd-cat-link" data-nav-key="Aretes" data-mega="Aretes" data-filtro="Aretes">Aretes</button>
+          <button type="button" class="pd-cat-link" data-nav-key="Pulsera" data-mega="Pulsera" data-filtro="Pulsera">Pulseras</button>
         </nav>
 
         <div class="pd-megamenu" id="pd-megamenu" aria-hidden="true"></div>
       </header>
 
-      <!-- VISTA PRINCIPAL DE VITRINA (CORTINAS STICKY + CATÁLOGO) -->
+      <!-- VISTA 1: PÁGINA INICIAL (SOLO LO DESTACADO Y ESCAPARATE VISUAL) -->
       <main id="vit-home-view">
-        <!-- PILA DE PANTALLAS STICKY QUE SE REEMPLAZAN AL BAJAR CON EL MOUSE -->
         <div class="pd-sticky-stack" id="pd-sticky-stack">
           <!-- STAGE 1: HERO FULL-BLEED -->
           <section class="pd-stage pd-stage-1">
-            <div class="pd-hero">
-              <div class="pd-stage-bg" style="background-image:url('${FOTOS_JOYERIA.General}')"></div>
+            <div class="pd-hero" id="stage-card-hero" style="cursor:pointer;">
+              <div class="pd-stage-bg" id="stage-bg-hero" style="background-image:url('${FOTOS_JOYERIA.General}')"></div>
               <div class="pd-hero-grad"></div>
 
               <div class="pd-hero-info">
-                <span class="pd-hero-kicker">NUEVA COLECCIÓN · HECHO A TU MEDIDA</span>
+                <span class="pd-hero-kicker">COLECCIÓN EXCLUSIVA · PLATA 925 AUTÉNTICA</span>
                 <h2 class="pd-hero-title">LA MAGIA DE LOS DETALLES ETERNOS</h2>
                 <p class="pd-hero-sub">
-                  Joyería artesanal en Plata 925 y acabados finos. Personaliza tu pieza con iniciales, talla o grabado y recíbela lista para regalar.
+                  Joyería artesanal en Plata 925. Haz clic en cualquier imagen para ver la pieza exacta, elegir tu talla o agregar bolsa de regalo.
                 </p>
                 <div class="pd-hero-btns">
-                  <button type="button" class="pd-btn-solid" id="hero-explorar">EXPLORAR COLECCIÓN</button>
-                  <button type="button" class="pd-btn-light" id="hero-ver-destacados">TENDENCIAS DEL MOMENTO</button>
+                  <button type="button" class="pd-btn-solid" id="hero-ver-pieza">VER PIEZA DESTACADA</button>
+                  <button type="button" class="pd-btn-light" id="hero-explorar-catalogo">EXPLORAR CATÁLOGO</button>
                 </div>
               </div>
+
+              <span class="pd-stage-piece-badge" id="stage-badge-hero">Ver pieza destacada &rarr;</span>
 
               <div class="pd-hero-gem-dock" title="Arrastra o haz clic en la gema">
                 <canvas id="visor-joya-canvas" aria-label="Gema 3D interactiva"></canvas>
@@ -311,46 +515,58 @@
             </div>
           </section>
 
-          <!-- STAGE 2: BANDA EDITORIAL SPLIT -->
+          <!-- STAGE 2: PULSERAS -->
           <section class="pd-stage pd-stage-2">
             <div class="pd-split-band">
-              <div class="pd-split-media">
-                <img src="${FOTOS_JOYERIA.Pulsera}" alt="Detalles personalizados Movika">
+              <div class="pd-split-media" id="stage-card-Pulsera" style="cursor:pointer;position:relative;" title="Ver esta pulsera">
+                <img id="stage-img-Pulsera" src="${FOTOS_JOYERIA.Pulsera}" alt="Pulsera Plata 925 Movika">
+                <span class="pd-stage-piece-badge" id="stage-badge-Pulsera">Ver pulsera &rarr;</span>
               </div>
               <div class="pd-split-copy">
-                <span class="pd-pill-tag">EDICIÓN PERSONALIZADA</span>
+                <span class="pd-pill-tag">PLATA 925 · PULSERAS</span>
                 <h2>DETALLES QUE CUENTAN TU HISTORIA</h2>
                 <p>
-                  Elige el metal, la talla exacta y el grabado especial para esa persona importante. Preparamos cada entrega con empaque de boutique.
+                  Brazaletes y pulseras en Plata 925 con ajuste cómodo. Si tu compra es para regalo, agregamos bolsa de regalo y tarjeta con tu mensaje.
                 </p>
-                <button type="button" class="pd-btn-light" data-ir-tipo="Pulsera">DESCUBRIR PULSERAS</button>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;">
+                  <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Pulsera" style="border-color:#111111;">VER ESTA PULSERA</button>
+                  <button type="button" class="pd-btn-light" data-abrir-cat="Pulsera" data-nav="Pulsera">TODAS LAS PULSERAS</button>
+                </div>
               </div>
             </div>
           </section>
 
-          <!-- STAGE 3: CAMPAÑA ANILLOS -->
+          <!-- STAGE 3: ANILLOS -->
           <section class="pd-stage pd-stage-3">
-            <article class="pd-campaign-banner">
-              <div class="pd-stage-bg" style="background-image:url('${FOTOS_JOYERIA.Anillo}')"></div>
+            <article class="pd-campaign-banner" id="stage-card-Anillo" style="cursor:pointer;" title="Ver este anillo">
+              <div class="pd-stage-bg" id="stage-bg-Anillo" style="background-image:url('${FOTOS_JOYERIA.Anillo}')"></div>
               <div class="pd-campaign-overlay"></div>
               <div class="pd-campaign-content">
                 <span>PROMESAS Y COMPROMISO</span>
                 <h3>EL AMOR ESTÁ EN LOS DETALLES</h3>
-                <button type="button" class="pd-btn-solid" data-ir-tipo="Anillo">VER ANILLOS</button>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+                  <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Anillo">VER ESTE ANILLO</button>
+                  <button type="button" class="pd-btn-light" data-abrir-cat="Anillo" data-nav="Anillo">VER TODOS LOS ANILLOS</button>
+                </div>
               </div>
+              <span class="pd-stage-piece-badge" id="stage-badge-Anillo">Ver anillo &rarr;</span>
             </article>
           </section>
 
-          <!-- STAGE 4: CAMPAÑA COLLARES -->
+          <!-- STAGE 4: COLLARES -->
           <section class="pd-stage pd-stage-4">
-            <article class="pd-campaign-banner">
-              <div class="pd-stage-bg" style="background-image:url('${FOTOS_JOYERIA.Collar}')"></div>
+            <article class="pd-campaign-banner" id="stage-card-Collar" style="cursor:pointer;" title="Ver este collar">
+              <div class="pd-stage-bg" id="stage-bg-Collar" style="background-image:url('${FOTOS_JOYERIA.Collar}')"></div>
               <div class="pd-campaign-overlay"></div>
               <div class="pd-campaign-content">
                 <span>ESENCIA ATEMPORAL</span>
                 <h3>NUEVOS REGALOS PARA QUIENES BRILLAN</h3>
-                <button type="button" class="pd-btn-solid" data-ir-tipo="Collar">VER COLLARES</button>
+                <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
+                  <button type="button" class="pd-btn-solid" id="stage-btn-pieza-Collar">VER ESTE COLLAR</button>
+                  <button type="button" class="pd-btn-light" data-abrir-cat="Collar" data-nav="Collar">VER TODOS LOS COLLARES</button>
+                </div>
               </div>
+              <span class="pd-stage-piece-badge" id="stage-badge-Collar">Ver collar &rarr;</span>
             </article>
           </section>
 
@@ -368,55 +584,94 @@
                 </div>
               </div>
               <div class="pd-sbc-gallery">
-                <div class="pd-sbc-frame">
-                  <img id="pd-sbc-img-main" src="${FOTOS_JOYERIA.Anillo}" alt="Vista previa categoría">
+                <div class="pd-sbc-frame" id="pd-sbc-frame-1" style="cursor:pointer;" title="Ver esta pieza">
+                  <img id="pd-sbc-img-main" src="${FOTOS_JOYERIA.Anillo}" alt="Pieza destacada 1">
+                  <div class="pd-sbc-caption">
+                    <span id="pd-sbc-cap-1">Ver pieza</span>
+                    <span>&rarr;</span>
+                  </div>
                 </div>
-                <div class="pd-sbc-frame">
-                  <img id="pd-sbc-img-sec" src="${FOTOS_SECUNDARIAS.Anillo}" alt="Detalle joyería">
+                <div class="pd-sbc-frame" id="pd-sbc-frame-2" style="cursor:pointer;" title="Ver esta pieza">
+                  <img id="pd-sbc-img-sec" src="${FOTOS_SECUNDARIAS.Anillo}" alt="Pieza destacada 2">
+                  <div class="pd-sbc-caption">
+                    <span id="pd-sbc-cap-2">Ver pieza</span>
+                    <span>&rarr;</span>
+                  </div>
                 </div>
               </div>
             </div>
           </section>
         </div>
 
-        <!-- PRODUCTOS DESTACADOS Y CATÁLOGO INTERACTIVO -->
-        <section class="pd-products-section" id="vit-catalogo">
+        <!-- SOLO 4 PIEZAS DESTACADAS EN INICIO (SIN CATÁLOGO COMPLETO ABAJO) -->
+        <section class="pd-products-section" id="vit-destacados-home">
           <div class="pd-section-header">
             <div>
               <span style="font-size:0.74rem;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:var(--aqua-oscuro);">
-                SELECCIONA UNA PIEZA PARA VER DETALLES Y TALLAS
+                SELECCIÓN CURADA EN PLATA 925
               </span>
-              <h2 id="vit-cat-titulo">TENDENCIAS DEL MOMENTO</h2>
+              <h2>PIEZAS DESTACADAS</h2>
             </div>
-            <span id="vit-contador" class="contador"></span>
+            <button type="button" class="pd-pill-btn activo" data-abrir-cat="" data-nav="todas">Ver catálogo completo &rarr;</button>
           </div>
-
-          <div class="pd-filter-pills" id="vit-filtros"></div>
-          <div class="pd-products-grid" id="vit-lista"></div>
+          <div class="pd-products-grid" id="vit-destacados-grid"></div>
         </section>
       </main>
 
-      <!-- VISTA INDIVIDUAL DE PIEZA SELECCIONADA (PDP) -->
+      <!-- VISTA 2: CATÁLOGO COMPLETO POR CATEGORÍA (APARTADO INDEPENDIENTE) -->
+      <section class="pd-subview" id="vit-catalog-view" hidden>
+        <div class="pd-subview-inner">
+          <div class="pd-subview-head">
+            <div>
+              <nav class="pd-breadcrumb" aria-label="Ruta del catálogo" style="margin-bottom:10px;">
+                <button type="button" data-ir-inicio>Inicio</button>
+                <span>/</span>
+                <strong id="cat-view-crumb" style="color:#111111;">Catálogo Plata 925</strong>
+              </nav>
+              <span class="pd-subview-kicker">COLECCIÓN PLATA 925 AUTÉNTICA</span>
+              <h2 class="pd-subview-title" id="vit-cat-titulo">TODAS LAS JOYAS</h2>
+            </div>
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <span id="vit-contador" class="contador"></span>
+              <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
+            </div>
+          </div>
+
+          <div class="pd-filter-pills" id="vit-filtros" style="margin-bottom:26px;"></div>
+          <div class="pd-products-grid" id="vit-lista"></div>
+        </div>
+      </section>
+
+      <!-- VISTA 3: DETALLE DE PIEZA SELECCIONADA (PDP) -->
       <section class="pd-pdp-view" id="vit-pdp-view" hidden></section>
+
+      <!-- VISTA 4: LISTA DE DESEOS (ESPACIO COMPLETO DEDICADO) -->
+      <section class="pd-subview" id="vit-deseos-view" hidden></section>
+
+      <!-- VISTA 5: CARRITO DE COMPRAS (ESPACIO COMPLETO DEDICADO) -->
+      <section class="pd-subview" id="vit-carrito-view" hidden></section>
+
+      <!-- VISTA 6: CUENTA / INICIO DE SESIÓN DEL CLIENTE -->
+      <section class="pd-subview" id="vit-cuenta-view" hidden></section>
 
       <!-- FOOTER FULL-WIDTH -->
       <footer class="pd-footer">
         <div class="pd-perks">
           <div class="pd-perk">
-            <strong>Entregas seguras</strong>
-            <span>Puntos acordados y envíos protegidos</span>
+            <strong>Puntos de encuentro</strong>
+            <span>Entregas personales en puntos acordados</span>
           </div>
           <div class="pd-perk">
-            <strong>Personalización a medida</strong>
-            <span>Iniciales, grabados y tallas exactas</span>
+            <strong>Opción para regalo</strong>
+            <span>Incluye bolsa de regalo y nota dedicatoria</span>
           </div>
           <div class="pd-perk">
-            <strong>Calidad garantizada</strong>
-            <span>Plata 925 y acabados seleccionados</span>
+            <strong>Plata 925 garantizada</strong>
+            <span>Piezas seleccionadas en Plata 925 auténtica</span>
           </div>
           <div class="pd-perk">
             <strong>Atención directa</strong>
-            <span>Cotización inmediata por WhatsApp</span>
+            <span>Confirmación inmediata por WhatsApp</span>
           </div>
         </div>
 
@@ -424,11 +679,11 @@
           <div>
             <h4>Explorar</h4>
             <ul>
-              <li><button type="button" data-ir-tipo="">Todas las joyas</button></li>
-              <li><button type="button" data-ir-tipo="Anillo">Anillos</button></li>
-              <li><button type="button" data-ir-tipo="Collar">Collares</button></li>
-              <li><button type="button" data-ir-tipo="Aretes">Aretes</button></li>
-              <li><button type="button" data-ir-tipo="Pulsera">Pulseras</button></li>
+              <li><button type="button" data-abrir-cat="" data-nav="todas">Todas las joyas</button></li>
+              <li><button type="button" data-abrir-cat="Anillo" data-nav="Anillo">Anillos</button></li>
+              <li><button type="button" data-abrir-cat="Collar" data-nav="Collar">Collares</button></li>
+              <li><button type="button" data-abrir-cat="Aretes" data-nav="Aretes">Aretes</button></li>
+              <li><button type="button" data-abrir-cat="Pulsera" data-nav="Pulsera">Pulseras</button></li>
             </ul>
           </div>
           <div>
@@ -436,7 +691,7 @@
             <ul>
               <li><button type="button" id="ft-abrir-carrito">Ver carrito de compras</button></li>
               <li><button type="button" id="ft-abrir-deseos">Lista de deseos</button></li>
-              <li><a href="https://wa.me/${WHATSAPP_VITRINA}" target="_blank" rel="noopener">Cotizar pedido especial</a></li>
+              <li><button type="button" id="ft-abrir-cuenta">Mi cuenta Movika</button></li>
             </ul>
           </div>
           <div>
@@ -444,13 +699,13 @@
             <ul>
               <li>Guía de tallas de anillos</li>
               <li>Cuidado de Plata 925</li>
-              <li>Tiempos de elaboración</li>
+              <li>Puntos de entrega acordados</li>
             </ul>
           </div>
           <div>
             <h4>MOVIKA ATELIER</h4>
             <ul>
-              <li>Joyería artesanal contemporánea</li>
+              <li>Joyería artesanal en Plata 925</li>
               <li>WhatsApp: 55 3119 0259</li>
               <li>Cuautitlán · CDMX y Área Metropolitana</li>
             </ul>
@@ -462,20 +717,8 @@
           <span>© ${new Date().getFullYear()} Movika Accesorios · Todos los derechos reservados.</span>
         </div>
       </footer>
-
-      <!-- DRAWER LATERAL (CARRITO / LISTA DE DESEOS) -->
-      <div class="pd-drawer-backdrop" id="pd-drawer-backdrop"></div>
-      <aside class="pd-drawer" id="pd-drawer" aria-hidden="true">
-        <div class="pd-drawer-head">
-          <h3 id="pd-drawer-title">Tu carrito</h3>
-          <button type="button" class="pd-drawer-close" id="pd-drawer-close" aria-label="Cerrar">&times;</button>
-        </div>
-        <div class="pd-drawer-body" id="pd-drawer-body"></div>
-        <div class="pd-drawer-foot" id="pd-drawer-foot" hidden></div>
-      </aside>
     `;
 
-    // Ajustar dinámicamente --pd-nav-h para que cada cortina sticky encaje exacto debajo de la barra
     const navbar = document.getElementById("pd-navbar");
     function sincronizarAlturaNavbar() {
       if (!navbar) return;
@@ -484,12 +727,12 @@
     sincronizarAlturaNavbar();
     window.addEventListener("resize", sincronizarAlturaNavbar);
 
-    // Zoom suave en cada fondo sticky conforme vas bajando con el ratón
+    // Zoom suave en cada fondo sticky del inicio
     const stages = Array.from(contenedor.querySelectorAll(".pd-stage"));
     let scrollTicking = false;
     function animarCortinasScroll() {
       scrollTicking = false;
-      if (mi !== vistaActiva || piezaSeleccionadaId !== null) return;
+      if (mi !== vistaActiva || vistaActual !== "inicio") return;
       const navH = navbar ? navbar.offsetHeight : 108;
       stages.forEach((st) => {
         const bg = st.querySelector(".pd-stage-bg");
@@ -512,7 +755,6 @@
     );
     animarCortinasScroll();
 
-    // Montar Gema 3D en el dock del Hero
     const visor = document.getElementById("visor-joya-canvas");
     if (visor && window.UI && window.UI.montarJoyaEnCanvas) {
       window.UI.montarJoyaEnCanvas(visor, { mini: false, tema: "aqua" });
@@ -534,18 +776,169 @@
       return { principal, secundaria, detalle };
     }
 
-    function actualizarBadges() {
+    function obtenerPiezaPorCategoria(tipo, indice) {
+      const cat = obtenerCatalogoVitrina();
+      const filtrados = tipo ? cat.filter((p) => p.tipoAccesorio === tipo) : cat;
+      const lista = filtrados.length > 0 ? filtrados : cat;
+      return lista[indice % lista.length] || cat[0];
+    }
+
+    // Vincular cada imagen del escaparate inicial a su pieza exacta
+    function actualizarEscaparateInicial() {
+      const pHero =
+        productosReales.find((p) => p.imagenUrl) || obtenerPiezaPorCategoria("Collar", 0);
+      const pPulsera = obtenerPiezaPorCategoria("Pulsera", 0);
+      const pAnillo = obtenerPiezaPorCategoria("Anillo", 0);
+      const pCollar = obtenerPiezaPorCategoria("Collar", 0);
+
+      const mapaStages = [
+        { key: "hero", pieza: pHero, bgId: "stage-bg-hero", badgeId: "stage-badge-hero", cardId: "stage-card-hero" },
+        { key: "Pulsera", pieza: pPulsera, imgId: "stage-img-Pulsera", badgeId: "stage-badge-Pulsera", cardId: "stage-card-Pulsera" },
+        { key: "Anillo", pieza: pAnillo, bgId: "stage-bg-Anillo", badgeId: "stage-badge-Anillo", cardId: "stage-card-Anillo" },
+        { key: "Collar", pieza: pCollar, bgId: "stage-bg-Collar", badgeId: "stage-badge-Collar", cardId: "stage-card-Collar" },
+      ];
+
+      mapaStages.forEach((st) => {
+        if (!st.pieza) return;
+        const fotos = obtenerFotosProducto(st.pieza);
+        const card = document.getElementById(st.cardId);
+        const badge = document.getElementById(st.badgeId);
+        if (card) card.setAttribute("data-pieza-directa", String(st.pieza.idProducto));
+        if (badge) badge.textContent = st.pieza.nombrePieza + " · " + formatoPesos.format(st.pieza.precio) + " →";
+        if (st.bgId && st.pieza.imagenUrl) {
+          const bgEl = document.getElementById(st.bgId);
+          if (bgEl) bgEl.style.backgroundImage = "url('" + fotos.principal + "')";
+        }
+        if (st.imgId && st.pieza.imagenUrl) {
+          const imgEl = document.getElementById(st.imgId);
+          if (imgEl) imgEl.src = fotos.principal;
+        }
+      });
+
+      const btnHeroPieza = document.getElementById("hero-ver-pieza");
+      if (btnHeroPieza && pHero) {
+        btnHeroPieza.setAttribute("data-pieza-directa", String(pHero.idProducto));
+      }
+      ["Pulsera", "Anillo", "Collar"].forEach((t) => {
+        const btn = document.getElementById("stage-btn-pieza-" + t);
+        const p = t === "Pulsera" ? pPulsera : t === "Anillo" ? pAnillo : pCollar;
+        if (btn && p) btn.setAttribute("data-pieza-directa", String(p.idProducto));
+      });
+
+      actualizarGaleriaSBC(categoriaHoverSBC);
+    }
+
+    function actualizarGaleriaSBC(tipo) {
+      const p1 = obtenerPiezaPorCategoria(tipo, 0);
+      const p2 = obtenerPiezaPorCategoria(tipo, 1);
+      const f1 = document.getElementById("pd-sbc-frame-1");
+      const f2 = document.getElementById("pd-sbc-frame-2");
+      const img1 = document.getElementById("pd-sbc-img-main");
+      const img2 = document.getElementById("pd-sbc-img-sec");
+      const cap1 = document.getElementById("pd-sbc-cap-1");
+      const cap2 = document.getElementById("pd-sbc-cap-2");
+
+      if (p1 && f1 && img1 && cap1) {
+        f1.setAttribute("data-pieza-directa", String(p1.idProducto));
+        img1.src = obtenerFotosProducto(p1).principal;
+        cap1.textContent = p1.nombrePieza + " · " + formatoPesos.format(p1.precio);
+      }
+      if (p2 && f2 && img2 && cap2) {
+        f2.setAttribute("data-pieza-directa", String(p2.idProducto));
+        const fotos2 = obtenerFotosProducto(p2);
+        img2.src = String(p2.idProducto) === String(p1 && p1.idProducto) ? fotos2.secundaria : fotos2.principal;
+        cap2.textContent = p2.nombrePieza + " · " + formatoPesos.format(p2.precio);
+      }
+    }
+
+    function actualizarCabeceraUsuario() {
       const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
       const bCarrito = document.getElementById("badge-carrito");
       const bDeseos = document.getElementById("badge-deseos");
+      const lblCuenta = document.getElementById("label-cuenta");
       if (bCarrito) bCarrito.textContent = String(totalItems);
-      if (bDeseos) bDeseos.textContent = String(deseos.length);
+      if (bDeseos) bDeseos.textContent = String(usuarioActual ? deseos.length : 0);
+      if (lblCuenta) {
+        lblCuenta.textContent = usuarioActual ? usuarioActual.nombre.split(" ")[0] : "Iniciar sesión";
+      }
+    }
+
+    function actualizarMenuActivo() {
+      contenedor.querySelectorAll(".pd-cat-link").forEach((btn) => {
+        const key = btn.getAttribute("data-nav-key") || "";
+        btn.classList.toggle("activa", vistaActual === "catalogo" && key === navKeyActual);
+      });
+    }
+
+    // Control central de vistas (solo una vista visible a la vez)
+    const homeView = document.getElementById("vit-home-view");
+    const catalogView = document.getElementById("vit-catalog-view");
+    const pdpView = document.getElementById("vit-pdp-view");
+    const deseosView = document.getElementById("vit-deseos-view");
+    const carritoView = document.getElementById("vit-carrito-view");
+    const cuentaView = document.getElementById("vit-cuenta-view");
+
+    function mostrarSoloVista(nombre) {
+      vistaActual = nombre;
+      homeView.hidden = nombre !== "inicio";
+      catalogView.hidden = nombre !== "catalogo";
+      pdpView.hidden = nombre !== "pieza";
+      deseosView.hidden = nombre !== "deseos";
+      carritoView.hidden = nombre !== "carrito";
+      cuentaView.hidden = nombre !== "cuenta";
+      megaMenu.classList.remove("abierto");
+      actualizarMenuActivo();
+    }
+
+    function irAInicio(desdePopState) {
+      if (vistaActual === "inicio") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      piezaSeleccionadaId = null;
+      navKeyActual = "";
+      mostrarSoloVista("inicio");
+      if (!desdePopState) {
+        window.history.pushState({ vistaVitrina: "inicio" }, "", urlBaseVitrina);
+      }
+      if (desdePopState && scrollPrevioHome > 0) {
+        window.scrollTo({ top: scrollPrevioHome, behavior: "instant" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    }
+
+    function abrirCatalogo(tipo, navKey, desdePopState) {
+      if (vistaActual === "inicio") {
+        scrollPrevioHome = window.scrollY || 0;
+      }
+      piezaSeleccionadaId = null;
+      filtroActual = tipo || "";
+      navKeyActual = navKey || (filtroActual ? filtroActual : "todas");
+      mostrarSoloVista("catalogo");
+      reaccionar("rotar", { tema: TEMA_POR_TIPO[filtroActual] || "aqua" });
+
+      if (!desdePopState) {
+        window.history.pushState(
+          { vistaVitrina: "catalogo", filtro: filtroActual, navKey: navKeyActual },
+          "",
+          urlBaseVitrina + "#coleccion-" + encodeURIComponent(navKeyActual)
+        );
+      }
+
+      pintarFiltrosCatalogo();
+      pintarProductosCatalogo();
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
 
     function agregarAlCarrito(producto, opciones) {
       const opts = opciones || {};
       const idStr = String(producto.idProducto);
-      const notaCompleta = [opts.metal, opts.talla, opts.grabado].filter(Boolean).join(" · ");
+      const detalleRegalo = opts.esRegalo
+        ? "Para regalo (incluye bolsa de regalo)" + (opts.notaRegalo ? " · Nota: " + opts.notaRegalo : "")
+        : "";
+      const notaCompleta = ["Plata 925", opts.talla, detalleRegalo].filter(Boolean).join(" · ");
+
       const existente = carrito.find(
         (item) => String(item.idProducto) === idStr && (item.personalizacion || "") === notaCompleta
       );
@@ -563,14 +956,19 @@
           personalizacion: notaCompleta,
         });
       }
-      guardarStorageJSON(STORAGE_CARRITO, carrito);
-      actualizarBadges();
+      persistirEstadoUsuario();
+      actualizarCabeceraUsuario();
       reaccionar("celebrar");
-      abrirDrawer("carrito");
+      abrirVistaCarrito();
     }
 
     function alternarDeseo(idProducto) {
       const idStr = String(idProducto);
+      if (!usuarioActual) {
+        pendienteDeseoId = idStr;
+        abrirVistaCuenta("Inicia sesión o crea tu cuenta para guardar piezas en tu Lista de deseos y conservarlas siempre.");
+        return;
+      }
       const idx = deseos.indexOf(idStr);
       if (idx >= 0) {
         deseos.splice(idx, 1);
@@ -578,64 +976,177 @@
         deseos.push(idStr);
         reaccionar("rotar", { tema: "rosa" });
       }
-      guardarStorageJSON(STORAGE_DESEOS, deseos);
-      actualizarBadges();
-      pintarProductos();
+      persistirEstadoUsuario();
+      actualizarCabeceraUsuario();
+      pintarDestacadosHome();
+      if (vistaActual === "catalogo") pintarProductosCatalogo();
+      if (vistaActual === "deseos") pintarVistaDeseos();
     }
 
     // ================================================================
-    // VISTA DE DETALLE DE PIEZA SELECCIONADA (PDP)
+    // RENDER TARJETA REUTILIZABLE
     // ================================================================
-    const homeView = document.getElementById("vit-home-view");
-    const pdpView = document.getElementById("vit-pdp-view");
+    function renderTarjetaPieza(pr) {
+      const idStr = String(pr.idProducto);
+      const fotos = obtenerFotosProducto(pr);
+      const esFavorito = Boolean(usuarioActual && deseos.includes(idStr));
+      const msgWa = [
+        "Hola Movika Accesorios, me interesa esta pieza en Plata 925:",
+        "• *Pieza:* " + pr.nombrePieza,
+        "• *Categoría:* " + pr.tipoAccesorio,
+        "• *Precio:* " + formatoPesos.format(pr.precio),
+      ].join("\n");
 
-    function cerrarDetallePieza(irAlCatalogo) {
-      piezaSeleccionadaId = null;
-      pdpView.hidden = true;
-      pdpView.innerHTML = "";
-      homeView.hidden = false;
-      if (irAlCatalogo) {
-        const sec = document.getElementById("vit-catalogo");
-        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-      } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      return `
+        <article class="pd-card">
+          <div class="pd-card-media" data-abrir-pieza="${escapar(idStr)}">
+            <span class="pd-card-tag">${pr.esMuestra ? "Plata 925" : escapar(pr.tipoAccesorio)}</span>
+            <button type="button" class="pd-card-wish ${esFavorito ? "guardado" : ""}"
+                    data-wish-id="${escapar(idStr)}" aria-label="Guardar en lista de deseos"
+                    title="${usuarioActual ? "Guardar en deseos" : "Inicia sesión para guardar en deseos"}">
+              ${esFavorito ? "♥" : "♡"}
+            </button>
+            <img class="pd-img-main" src="${escapar(fotos.principal)}" alt="${escapar(pr.nombrePieza)}" loading="lazy">
+            <img class="pd-img-alt" src="${escapar(fotos.secundaria)}" alt="${escapar(pr.nombrePieza)} detalle" loading="lazy">
+            <span class="pd-card-hover-hint">Ver detalles y tallas &rarr;</span>
+          </div>
+          <div class="pd-card-body">
+            <div>
+              <div class="pd-card-sub">${escapar(pr.materialPersonalizable || "Plata 925 · " + pr.tipoAccesorio)}</div>
+              <h3 class="pd-card-title" data-abrir-pieza="${escapar(idStr)}">${escapar(pr.nombrePieza)}</h3>
+              ${pr.descripcion ? '<p class="pd-card-desc">' + escapar(pr.descripcion) + "</p>" : ""}
+            </div>
+            <div>
+              <div class="pd-card-price">${escapar(formatoPesos.format(pr.precio))}</div>
+              <div class="pd-card-actions">
+                <button type="button" class="pd-btn-add" data-add-id="${escapar(idStr)}">Agregar al carrito</button>
+                <a class="pd-btn-wa" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
+        msgWa
+      )}" target="_blank" rel="noopener" title="Pedir directo por WhatsApp">WhatsApp</a>
+              </div>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function pintarDestacadosHome() {
+      const grid = document.getElementById("vit-destacados-grid");
+      if (!grid) return;
+      const destacados = obtenerCatalogoVitrina().slice(0, 4);
+      grid.innerHTML = destacados.map(renderTarjetaPieza).join("");
+    }
+
+    function pintarFiltrosCatalogo() {
+      const opciones = [
+        { valor: "", nav: "todas", etiqueta: "Todas las joyas" },
+        { valor: "Anillo", nav: "Anillo", etiqueta: "Anillos" },
+        { valor: "Collar", nav: "Collar", etiqueta: "Collares" },
+        { valor: "Aretes", nav: "Aretes", etiqueta: "Aretes" },
+        { valor: "Pulsera", nav: "Pulsera", etiqueta: "Pulseras" },
+      ];
+      document.getElementById("vit-filtros").innerHTML = opciones
+        .map(
+          (o) =>
+            '<button type="button" class="pd-pill-btn ' +
+            (o.valor === filtroActual ? "activo" : "") +
+            '" data-vit-tipo="' +
+            escapar(o.valor) +
+            '" data-vit-nav="' +
+            escapar(o.nav) +
+            '">' +
+            escapar(o.etiqueta) +
+            "</button>"
+        )
+        .join("");
+    }
+
+    function pintarProductosCatalogo() {
+      const lista = document.getElementById("vit-lista");
+      const contador = document.getElementById("vit-contador");
+      const tituloCat = document.getElementById("vit-cat-titulo");
+      const crumb = document.getElementById("cat-view-crumb");
+
+      const base = obtenerCatalogoVitrina();
+      const porTipo =
+        filtroActual === "" ? base : window.Logica.filtrarProductosPorTipo(base, filtroActual);
+      const q = normalizarBusqueda(terminoBusqueda);
+      const visibles = q
+        ? porTipo.filter((pr) =>
+            normalizarBusqueda(
+              [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
+            ).includes(q)
+          )
+        : porTipo;
+
+      const nombreSeccion =
+        navKeyActual === "novedades"
+          ? "Novedades en Plata 925"
+          : navKeyActual === "regalos"
+          ? "Especial Regalos Plata 925"
+          : filtroActual
+          ? ETIQUETA_FILTRO[filtroActual] || filtroActual
+          : "Todas las joyas";
+
+      tituloCat.textContent = nombreSeccion.toUpperCase();
+      if (crumb) crumb.textContent = nombreSeccion;
+      contador.textContent = visibles.length === 1 ? "1 pieza" : visibles.length + " piezas";
+
+      if (visibles.length === 0) {
+        lista.innerHTML = '<p class="vacio" style="grid-column:1/-1;">No encontramos piezas con esa búsqueda.</p>';
+        return;
       }
+
+      lista.innerHTML = visibles.map(renderTarjetaPieza).join("");
     }
 
-    function abrirDetallePieza(idProducto) {
+    // ================================================================
+    // VISTA DETALLE DE PIEZA SELECCIONADA (PDP)
+    // ================================================================
+    function abrirDetallePieza(idProducto, desdePopState) {
       const catalogo = obtenerCatalogoVitrina();
       const pr = catalogo.find((item) => String(item.idProducto) === String(idProducto));
       if (!pr) return;
 
+      if (vistaActual === "inicio") {
+        scrollPrevioHome = window.scrollY || 0;
+      }
       piezaSeleccionadaId = String(pr.idProducto);
+      mostrarSoloVista("pieza");
+
+      if (!desdePopState) {
+        window.history.pushState(
+          { vistaVitrina: "pieza", idProducto: piezaSeleccionadaId },
+          "",
+          urlBaseVitrina + "#pieza-" + encodeURIComponent(piezaSeleccionadaId)
+        );
+      }
+
       const fotos = obtenerFotosProducto(pr);
       const tallas = TALLAS_POR_TIPO[pr.tipoAccesorio] || ["Estándar"];
-      const metales = ["Plata 925", "Chapa de Oro 18k", "Acabado Oro Rosa"];
-      let metalElegido = metales[0];
       let tallaElegida = tallas[0];
+      let esRegalo = false;
+      const esFavorito = Boolean(usuarioActual && deseos.includes(piezaSeleccionadaId));
 
       const relacionados = catalogo
         .filter((item) => String(item.idProducto) !== piezaSeleccionadaId)
         .slice(0, 4);
 
-      homeView.hidden = true;
-      pdpView.hidden = false;
       window.scrollTo({ top: 0, behavior: "instant" });
       reaccionar("rotar", { tema: TEMA_POR_TIPO[pr.tipoAccesorio] || "aqua" });
 
       pdpView.innerHTML = `
         <div class="pd-pdp-topbar">
           <nav class="pd-breadcrumb" aria-label="Ruta de navegación">
-            <button type="button" data-pdp-volver="inicio">Inicio</button>
+            <button type="button" data-ir-inicio>Inicio</button>
             <span>/</span>
-            <button type="button" data-pdp-volver="categoria" data-tipo="${escapar(pr.tipoAccesorio)}">${escapar(
+            <button type="button" data-abrir-cat="${escapar(pr.tipoAccesorio)}" data-nav="${escapar(pr.tipoAccesorio)}">${escapar(
         ETIQUETA_FILTRO[pr.tipoAccesorio] || pr.tipoAccesorio
       )}</button>
             <span>/</span>
             <strong style="color:#111111;">${escapar(pr.nombrePieza)}</strong>
           </nav>
 
-          <button type="button" class="pd-pill-btn" data-pdp-volver="catalogo">&larr; Volver a la colección</button>
+          <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
         </div>
 
         <div class="pd-pdp-grid">
@@ -653,7 +1164,7 @@
 
           <div class="pd-pdp-info">
             <div>
-              <span class="pd-pdp-kicker">${escapar(pr.materialPersonalizable || pr.tipoAccesorio)}</span>
+              <span class="pd-pdp-kicker">PLATA 925 AUTÉNTICA · ${escapar(pr.tipoAccesorio)}</span>
               <h1 class="pd-pdp-title">${escapar(pr.nombrePieza)}</h1>
               <div class="pd-pdp-price" style="margin-top:8px;">${escapar(formatoPesos.format(pr.precio))}</div>
             </div>
@@ -661,25 +1172,14 @@
             <p class="pd-pdp-desc">
               ${escapar(
                 pr.descripcion ||
-                  "Pieza de joyería seleccionada por Movika Accesorios, elaborada con atención al detalle y lista para personalizar a tu medida."
+                  "Pieza de joyería elaborada en Plata 925 seleccionada por Movika Accesorios, lista para coordinar tu entrega en punto de encuentro."
               )}
             </p>
 
             <div class="pd-pdp-block">
-              <label>Acabado / Metal</label>
-              <div class="pd-pdp-chips" id="pdp-metales">
-                ${metales
-                  .map(
-                    (m, idx) =>
-                      '<button type="button" class="pd-chip-opt ' +
-                      (idx === 0 ? "activo" : "") +
-                      '" data-pdp-metal="' +
-                      escapar(m) +
-                      '">' +
-                      escapar(m) +
-                      "</button>"
-                  )
-                  .join("")}
+              <label>Material</label>
+              <div class="pd-pdp-chips">
+                <span class="pd-chip-opt activo" style="cursor:default;">Plata 925</span>
               </div>
             </div>
 
@@ -702,17 +1202,30 @@
             </div>
 
             <div class="pd-pdp-block">
-              <label for="pdp-grabado">Personalización o grabado (opcional)</label>
-              <input id="pdp-grabado" type="text" class="campo" autocomplete="off"
-                     placeholder="Ej. Iniciales A & M, fecha o nota de regalo...">
+              <label>Presentación</label>
+              <div class="pd-pdp-chips" id="pdp-regalo-opciones">
+                <button type="button" class="pd-chip-opt activo" data-pdp-regalo="no">Estándar (para mí)</button>
+                <button type="button" class="pd-chip-opt" data-pdp-regalo="si">Es para regalo (+ bolsa de regalo)</button>
+              </div>
+              <div id="pdp-regalo-nota-wrap" hidden style="margin-top:12px;">
+                <label for="pdp-nota-regalo">Nota para la tarjeta de regalo (opcional)</label>
+                <input id="pdp-nota-regalo" type="text" class="campo" autocomplete="off"
+                       placeholder="Ej. ¡Feliz cumpleaños! Con mucho cariño...">
+                <span style="display:block;font-size:0.78rem;color:#57534e;margin-top:6px;">
+                  Incluye bolsa de regalo Movika (no incluye caja ni paño).
+                </span>
+              </div>
             </div>
 
             <div style="display:grid;gap:10px;margin-top:4px;">
               <button type="button" class="pd-btn-solid" id="pdp-btn-agregar" style="width:100%;border-color:#111111;">
                 AGREGAR AL CARRITO · ${escapar(formatoPesos.format(pr.precio))}
               </button>
+              <button type="button" class="pd-btn-light" id="pdp-btn-deseo" style="width:100%;">
+                ${esFavorito ? "♥ GUARDADO EN LISTA DE DESEOS" : "♡ GUARDAR EN LISTA DE DESEOS"}
+              </button>
               <button type="button" class="pd-btn-light" id="pdp-btn-wa" style="width:100%;">
-                COTIZAR ESTA PIEZA POR WHATSAPP &nearr;
+                PEDIR ESTA PIEZA POR WHATSAPP &nearr;
               </button>
             </div>
 
@@ -720,14 +1233,14 @@
               <strong>Detalles de la pieza</strong>
               <ul>
                 <li>Categoría: ${escapar(pr.tipoAccesorio)}</li>
-                <li>Material base: ${escapar(pr.materialPersonalizable || "Plata 925 y aleación fina")}</li>
-                <li>Incluye estuche de regalo y paño limpiador Movika</li>
+                <li>Material: Plata 925 auténtica</li>
+                <li>Si es para regalo, incluye bolsa de regalo Movika (no incluye caja ni paño)</li>
               </ul>
             </div>
 
             <div class="pd-pdp-perks">
-              <div>&#10003; Entrega segura en punto acordado o envío nacional</div>
-              <div>&#10003; Confirmación directa de disponibilidad por WhatsApp</div>
+              <div>&#10003; Entrega personal en punto de encuentro acordado (sin envíos)</div>
+              <div>&#10003; Confirmación de disponibilidad y cita directamente por WhatsApp</div>
             </div>
           </div>
         </div>
@@ -735,43 +1248,10 @@
         <div class="pd-related-section">
           <h3>También podría gustarte</h3>
           <div class="pd-products-grid">
-            ${relacionados
-              .map((rel) => {
-                const relFotos = obtenerFotosProducto(rel);
-                return `
-                  <article class="pd-card">
-                    <div class="pd-card-media" data-abrir-pieza="${escapar(String(rel.idProducto))}">
-                      <span class="pd-card-tag">${escapar(rel.tipoAccesorio)}</span>
-                      <img class="pd-img-main" src="${escapar(relFotos.principal)}" alt="${escapar(rel.nombrePieza)}">
-                      <img class="pd-img-alt" src="${escapar(relFotos.secundaria)}" alt="${escapar(rel.nombrePieza)}">
-                    </div>
-                    <div class="pd-card-body">
-                      <div>
-                        <div class="pd-card-sub">${escapar(rel.tipoAccesorio)}</div>
-                        <h4 class="pd-card-title" data-abrir-pieza="${escapar(String(rel.idProducto))}">${escapar(
-                  rel.nombrePieza
-                )}</h4>
-                      </div>
-                      <div>
-                        <div class="pd-card-price">${escapar(formatoPesos.format(rel.precio))}</div>
-                        <button type="button" class="pd-btn-add" style="width:100%;" data-abrir-pieza="${escapar(
-                          String(rel.idProducto)
-                        )}">Ver pieza</button>
-                      </div>
-                    </div>
-                  </article>`;
-              })
-              .join("")}
+            ${relacionados.map(renderTarjetaPieza).join("")}
           </div>
         </div>
       `;
-
-      pdpView.querySelector("#pdp-metales").addEventListener("click", function (ev) {
-        const b = ev.target.closest("[data-pdp-metal]");
-        if (!b) return;
-        metalElegido = b.getAttribute("data-pdp-metal");
-        pdpView.querySelectorAll("[data-pdp-metal]").forEach((el) => el.classList.toggle("activo", el === b));
-      });
 
       pdpView.querySelector("#pdp-tallas").addEventListener("click", function (ev) {
         const b = ev.target.closest("[data-pdp-talla]");
@@ -780,20 +1260,45 @@
         pdpView.querySelectorAll("[data-pdp-talla]").forEach((el) => el.classList.toggle("activo", el === b));
       });
 
+      const notaRegaloWrap = pdpView.querySelector("#pdp-regalo-nota-wrap");
+      pdpView.querySelector("#pdp-regalo-opciones").addEventListener("click", function (ev) {
+        const b = ev.target.closest("[data-pdp-regalo]");
+        if (!b) return;
+        esRegalo = b.getAttribute("data-pdp-regalo") === "si";
+        pdpView.querySelectorAll("[data-pdp-regalo]").forEach((el) => el.classList.toggle("activo", el === b));
+        notaRegaloWrap.hidden = !esRegalo;
+        if (esRegalo) {
+          const inp = pdpView.querySelector("#pdp-nota-regalo");
+          if (inp) inp.focus();
+        }
+      });
+
       pdpView.querySelector("#pdp-btn-agregar").addEventListener("click", function () {
-        const grabado = (pdpView.querySelector("#pdp-grabado").value || "").trim();
-        agregarAlCarrito(pr, { metal: metalElegido, talla: tallaElegida, grabado });
+        const notaRegalo = esRegalo ? (pdpView.querySelector("#pdp-nota-regalo").value || "").trim() : "";
+        agregarAlCarrito(pr, { talla: tallaElegida, esRegalo, notaRegalo });
+      });
+
+      pdpView.querySelector("#pdp-btn-deseo").addEventListener("click", function () {
+        alternarDeseo(pr.idProducto);
+        if (usuarioActual) {
+          const guardadoAhora = deseos.includes(String(pr.idProducto));
+          pdpView.querySelector("#pdp-btn-deseo").textContent = guardadoAhora
+            ? "♥ GUARDADO EN LISTA DE DESEOS"
+            : "♡ GUARDAR EN LISTA DE DESEOS";
+        }
       });
 
       pdpView.querySelector("#pdp-btn-wa").addEventListener("click", function () {
-        const grabado = (pdpView.querySelector("#pdp-grabado").value || "").trim();
+        const notaRegalo = esRegalo ? (pdpView.querySelector("#pdp-nota-regalo").value || "").trim() : "";
         const texto = [
-          "Hola Movika Accesorios, me gustaría cotizar esta pieza:",
+          "Hola Movika Accesorios, me interesa esta pieza en Plata 925:",
           "• *Pieza:* " + pr.nombrePieza,
-          "• *Metal:* " + metalElegido,
+          "• *Material:* Plata 925",
           "• *Talla / Medida:* " + tallaElegida,
-          grabado ? "• *Grabado:* " + grabado : "",
-          "• *Precio referencia:* " + formatoPesos.format(pr.precio),
+          esRegalo ? "• *Presentación:* Para regalo (incluir bolsa de regalo)" : "",
+          notaRegalo ? "• *Nota de regalo:* " + notaRegalo : "",
+          "• *Precio:* " + formatoPesos.format(pr.precio),
+          "¿En qué punto de encuentro podemos coordinar la entrega?",
         ]
           .filter(Boolean)
           .join("\n");
@@ -801,96 +1306,139 @@
       });
     }
 
-    // Drawer lateral (Carrito o Lista de Deseos)
-    const drawer = document.getElementById("pd-drawer");
-    const backdrop = document.getElementById("pd-drawer-backdrop");
-    const drawerTitle = document.getElementById("pd-drawer-title");
-    const drawerBody = document.getElementById("pd-drawer-body");
-    const drawerFoot = document.getElementById("pd-drawer-foot");
+    // ================================================================
+    // VISTA 4: LISTA DE DESEOS (ESPACIO DEDICADO DE PANTALLA COMPLETA)
+    // ================================================================
+    function pintarVistaDeseos() {
+      if (!usuarioActual) {
+        abrirVistaCuenta("Inicia sesión para ver y guardar tu Lista de deseos personal en Movika.");
+        return;
+      }
 
-    function cerrarDrawer() {
-      drawer.classList.remove("abierto");
-      backdrop.classList.remove("abierto");
-      drawer.setAttribute("aria-hidden", "true");
+      const catalogo = obtenerCatalogoVitrina();
+      const guardados = catalogo.filter((p) => deseos.includes(String(p.idProducto)));
+
+      deseosView.innerHTML = `
+        <div class="pd-subview-inner">
+          <div class="pd-subview-head">
+            <div>
+              <span class="pd-subview-kicker">CUENTA DE ${escapar(usuarioActual.nombre)}</span>
+              <h2 class="pd-subview-title">TU LISTA DE DESEOS (${guardados.length})</h2>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="pd-pill-btn" data-abrir-cat="" data-nav="todas">Explorar catálogo</button>
+              <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
+            </div>
+          </div>
+
+          ${
+            guardados.length === 0
+              ? `<div style="text-align:center;padding:56px 20px;background:#faf9f6;border:1px solid #e7e2d8;">
+                  <h3 style="font-family:var(--fuente-serif);font-size:1.4rem;margin:0 0 10px;">AÚN NO TIENES PIEZAS GUARDADAS</h3>
+                  <p style="color:#57534e;max-width:460px;margin:0 auto 22px;">
+                    Pulsa el corazón ♡ en cualquier anillo, collar, aretes o pulsera de Plata 925 y quedará guardado en tu cuenta.
+                  </p>
+                  <button type="button" class="pd-btn-solid" style="border-color:#111111;" data-abrir-cat="" data-nav="todas">
+                    VER PIEZAS EN PLATA 925
+                  </button>
+                </div>`
+              : `<div class="pd-products-grid">
+                  ${guardados
+                    .map((item) => {
+                      const gf = obtenerFotosProducto(item);
+                      return `
+                        <article class="pd-card">
+                          <div class="pd-card-media" data-abrir-pieza="${escapar(String(item.idProducto))}">
+                            <span class="pd-card-tag">Plata 925</span>
+                            <button type="button" class="pd-card-wish guardado" data-wish-id="${escapar(
+                              String(item.idProducto)
+                            )}" title="Quitar de deseos">♥</button>
+                            <img class="pd-img-main" src="${escapar(gf.principal)}" alt="${escapar(item.nombrePieza)}">
+                            <img class="pd-img-alt" src="${escapar(gf.secundaria)}" alt="${escapar(item.nombrePieza)}">
+                          </div>
+                          <div class="pd-card-body">
+                            <div>
+                              <div class="pd-card-sub">${escapar(item.tipoAccesorio)} · Plata 925</div>
+                              <h3 class="pd-card-title" data-abrir-pieza="${escapar(String(item.idProducto))}">${escapar(
+                        item.nombrePieza
+                      )}</h3>
+                            </div>
+                            <div>
+                              <div class="pd-card-price">${escapar(formatoPesos.format(item.precio))}</div>
+                              <div class="pd-card-actions">
+                                <button type="button" class="pd-btn-add" data-add-id="${escapar(
+                                  String(item.idProducto)
+                                )}">Pasar al carrito</button>
+                                <button type="button" class="pd-btn-wa" data-wish-id="${escapar(
+                                  String(item.idProducto)
+                                )}">Quitar</button>
+                              </div>
+                            </div>
+                          </div>
+                        </article>`;
+                    })
+                    .join("")}
+                </div>`
+          }
+        </div>
+      `;
     }
 
-    function abrirDrawer(modo) {
-      drawer.classList.add("abierto");
-      backdrop.classList.add("abierto");
-      drawer.setAttribute("aria-hidden", "false");
-      if (modo === "deseos") pintarDrawerDeseos();
-      else pintarDrawerCarrito();
+    function abrirVistaDeseos(desdePopState) {
+      if (!usuarioActual) {
+        abrirVistaCuenta("Inicia sesión o regístrate para usar tu Lista de deseos personal.");
+        return;
+      }
+      if (vistaActual === "inicio") scrollPrevioHome = window.scrollY || 0;
+      mostrarSoloVista("deseos");
+      if (!desdePopState) {
+        window.history.pushState({ vistaVitrina: "deseos" }, "", urlBaseVitrina + "#deseos");
+      }
+      pintarVistaDeseos();
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
 
-    function pintarDrawerCarrito() {
-      drawerTitle.textContent = "Tu carrito (" + carrito.reduce((a, b) => a + b.cantidad, 0) + ")";
-      const sugeridos = obtenerCatalogoVitrina().slice(0, 3);
+    // ================================================================
+    // VISTA 5: CARRITO DE COMPRAS (ESPACIO DEDICADO DE PANTALLA COMPLETA)
+    // ================================================================
+    function pintarVistaCarrito() {
+      const totalItems = carrito.reduce((a, b) => a + b.cantidad, 0);
+      const subtotal = carrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
+      const sugeridos = obtenerCatalogoVitrina().slice(0, 4);
 
       if (carrito.length === 0) {
-        drawerFoot.hidden = true;
-        drawerBody.innerHTML = `
-          <div class="pd-cart-empty">
-            <h4>TU CARRITO ESTÁ VACÍO</h4>
-            <p style="font-size:0.86rem;color:#57534e;margin-bottom:18px;">
-              Agrega tus piezas favoritas para armar tu cotización y enviarla directo por WhatsApp.
-            </p>
-            <button type="button" class="pd-btn-light" id="btn-continuar-comprando">CONTINUAR COMPRANDO</button>
-          </div>
-          <h4 style="font-size:0.76rem;letter-spacing:0.14em;text-transform:uppercase;margin:0 0 14px;">
-            Tendencias del momento
-          </h4>
-          ${sugeridos
-            .map((s) => {
-              const sf = obtenerFotosProducto(s);
-              return `
-            <div class="pd-cart-item">
-              <img src="${escapar(sf.principal)}" alt="${escapar(s.nombrePieza)}">
+        carritoView.innerHTML = `
+          <div class="pd-subview-inner">
+            <div class="pd-subview-head">
               <div>
-                <strong style="display:block;font-size:0.9rem;">${escapar(s.nombrePieza)}</strong>
-                <span style="display:block;font-size:0.84rem;color:#57534e;margin:3px 0 8px;">${escapar(
-                  formatoPesos.format(s.precio)
-                )}</span>
-                <button type="button" class="pd-btn-add" style="padding:6px 12px;font-size:0.7rem;" data-quick-add="${escapar(
-                  String(s.idProducto)
-                )}">+ Agregar</button>
+                <span class="pd-subview-kicker">TU SELECCIÓN MOVIKA</span>
+                <h2 class="pd-subview-title">TU CARRITO (0)</h2>
               </div>
-            </div>`;
-            })
-            .join("")}
+              <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
+            </div>
+
+            <div style="text-align:center;padding:52px 20px;background:#faf9f6;border:1px solid #e7e2d8;margin-bottom:44px;">
+              <h3 style="font-family:var(--fuente-serif);font-size:1.45rem;margin:0 0 10px;">TU CARRITO ESTÁ VACÍO</h3>
+              <p style="color:#57534e;max-width:460px;margin:0 auto 22px;">
+                Agrega tus piezas favoritas en Plata 925, indica si son para regalo y envía tu pedido directo por WhatsApp.
+              </p>
+              <button type="button" class="pd-btn-solid" style="border-color:#111111;" data-abrir-cat="" data-nav="todas">
+                EXPLORAR CATÁLOGO
+              </button>
+            </div>
+
+            <h3 style="font-family:var(--fuente-serif);font-size:1.35rem;margin:0 0 20px;">Piezas sugeridas en Plata 925</h3>
+            <div class="pd-products-grid">
+              ${sugeridos.map(renderTarjetaPieza).join("")}
+            </div>
+          </div>
         `;
         return;
       }
 
-      const subtotal = carrito.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
-
-      drawerBody.innerHTML = carrito
-        .map(
-          (item, idx) => `
-        <div class="pd-cart-item">
-          <img src="${escapar(item.foto)}" alt="${escapar(item.nombrePieza)}">
-          <div>
-            <div style="display:flex;justify-content:space-between;gap:8px;">
-              <strong style="font-size:0.92rem;">${escapar(item.nombrePieza)}</strong>
-              <button type="button" data-cart-del="${idx}" style="background:none;border:0;color:#8a837c;cursor:pointer;font-size:0.82rem;">Quitar</button>
-            </div>
-            <span style="display:block;font-size:0.85rem;font-weight:600;margin-top:2px;">${escapar(
-              formatoPesos.format(item.precio * item.cantidad)
-            )}</span>
-            <input type="text" data-cart-nota="${idx}" value="${escapar(item.personalizacion || "")}"
-                   placeholder="Talla, metal o grabado..."
-                   style="width:100%;margin-top:8px;padding:6px 10px;border:1px solid #d4d1cc;font-size:0.78rem;">
-            <div class="pd-cart-qty">
-              <button type="button" data-cart-menos="${idx}">−</button>
-              <span>${item.cantidad}</span>
-              <button type="button" data-cart-mas="${idx}">+</button>
-            </div>
-          </div>
-        </div>`
-        )
-        .join("");
-
       const resumenWa = [
-        "Hola Movika Accesorios, me gustaría realizar el siguiente pedido desde la vitrina web:",
+        "Hola Movika Accesorios, me gustaría realizar el siguiente pedido en Plata 925:",
+        usuarioActual ? "• *Cliente:* " + usuarioActual.nombre : "",
         "",
         ...carrito.map(
           (it) =>
@@ -901,69 +1449,313 @@
             "* (" +
             formatoPesos.format(it.precio * it.cantidad) +
             ")" +
-            (it.personalizacion ? " — Detalle: " + it.personalizacion : "")
+            (it.personalizacion ? " — " + it.personalizacion : "")
         ),
         "",
         "*Total estimado:* " + formatoPesos.format(subtotal),
-        "¿Me confirman disponibilidad y tiempos de entrega?",
-      ].join("\n");
+        "¿Me confirman disponibilidad y punto de encuentro para la entrega?",
+      ]
+        .filter((l, i, arr) => !(l === "" && arr[i - 1] === ""))
+        .join("\n");
 
-      drawerFoot.hidden = false;
-      drawerFoot.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <span style="font-size:0.84rem;text-transform:uppercase;letter-spacing:0.1em;color:#57534e;">Total estimado</span>
-          <strong style="font-family:var(--fuente-serif);font-size:1.6rem;">${escapar(formatoPesos.format(subtotal))}</strong>
-        </div>
-        <a class="pd-btn-solid" style="width:100%;border-color:#111111;" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
+      carritoView.innerHTML = `
+        <div class="pd-subview-inner">
+          <div class="pd-subview-head">
+            <div>
+              <span class="pd-subview-kicker">RESUMEN DE COMPRA · PLATA 925</span>
+              <h2 class="pd-subview-title">TU CARRITO (${totalItems})</h2>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="pd-pill-btn" data-abrir-cat="" data-nav="todas">Seguir agregando piezas</button>
+              <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
+            </div>
+          </div>
+
+          <div class="pd-full-cart-grid">
+            <div>
+              ${carrito
+                .map(
+                  (item, idx) => `
+                  <div class="pd-cart-item" style="padding:18px;border:1px solid #e7e2d8;margin-bottom:14px;background:#ffffff;">
+                    <img src="${escapar(item.foto)}" alt="${escapar(item.nombrePieza)}" style="width:92px;height:92px;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
+                        <strong style="font-size:1.02rem;cursor:pointer;" data-abrir-pieza="${escapar(
+                          String(item.idProducto)
+                        )}">${escapar(item.nombrePieza)}</strong>
+                        <button type="button" data-cart-del="${idx}" style="background:none;border:0;color:#8a837c;cursor:pointer;font-size:0.84rem;">Eliminar</button>
+                      </div>
+                      <span style="display:block;font-size:0.95rem;font-weight:700;margin-top:4px;">${escapar(
+                        formatoPesos.format(item.precio * item.cantidad)
+                      )}</span>
+                      <label style="display:block;font-size:0.75rem;color:#57534e;margin-top:10px;">Talla / Nota de regalo:</label>
+                      <input type="text" data-cart-nota="${idx}" value="${escapar(item.personalizacion || "")}"
+                             placeholder="Ej. Talla 7 · Para regalo con bolsa"
+                             style="width:100%;margin-top:4px;padding:8px 10px;border:1px solid #d4d1cc;font-size:0.84rem;">
+                      <div class="pd-cart-qty" style="margin-top:12px;">
+                        <button type="button" data-cart-menos="${idx}">−</button>
+                        <span>${item.cantidad}</span>
+                        <button type="button" data-cart-mas="${idx}">+</button>
+                      </div>
+                    </div>
+                  </div>`
+                )
+                .join("")}
+            </div>
+
+            <aside class="pd-cart-summary-card">
+              <h3 style="font-family:var(--fuente-serif);font-size:1.35rem;margin:0 0 16px;">Resumen del pedido</h3>
+              <div style="display:flex;justify-content:space-between;margin-bottom:10px;font-size:0.92rem;color:#57534e;">
+                <span>Piezas seleccionadas</span>
+                <span>${totalItems}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:0.92rem;color:#57534e;">
+                <span>Entrega</span>
+                <span>Punto de encuentro acordado</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid #d4d1cc;margin-bottom:20px;">
+                <span style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.1em;font-weight:700;">Total estimado</span>
+                <strong style="font-family:var(--fuente-serif);font-size:1.75rem;">${escapar(
+                  formatoPesos.format(subtotal)
+                )}</strong>
+              </div>
+              <a class="pd-btn-solid" style="width:100%;border-color:#111111;" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
         resumenWa
       )}" target="_blank" rel="noopener">
-          PEDIR POR WHATSAPP &nearr;
-        </a>
+                CONFIRMAR POR WHATSAPP &nearr;
+              </a>
+            </aside>
+          </div>
+        </div>
       `;
     }
 
-    function pintarDrawerDeseos() {
-      drawerTitle.textContent = "Lista de deseos (" + deseos.length + ")";
-      drawerFoot.hidden = true;
-      const catalogo = obtenerCatalogoVitrina();
-      const guardados = catalogo.filter((p) => deseos.includes(String(p.idProducto)));
+    function abrirVistaCarrito(desdePopState) {
+      if (vistaActual === "inicio") scrollPrevioHome = window.scrollY || 0;
+      mostrarSoloVista("carrito");
+      if (!desdePopState) {
+        window.history.pushState({ vistaVitrina: "carrito" }, "", urlBaseVitrina + "#carrito");
+      }
+      pintarVistaCarrito();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
 
-      if (guardados.length === 0) {
-        drawerBody.innerHTML = `
-          <div class="pd-cart-empty">
-            <h4>TU LISTA DE DESEOS ESTÁ VACÍA</h4>
-            <p style="font-size:0.86rem;color:#57534e;margin-bottom:18px;">
-              Pulsa el corazón ♡ en cualquier pieza del catálogo para guardarla aquí.
-            </p>
-            <button type="button" class="pd-btn-light" id="btn-continuar-comprando">EXPLORAR JOYAS</button>
-          </div>`;
+    // ================================================================
+    // VISTA 6: MI CUENTA / INICIO DE SESIÓN PARA LISTA DE DESEOS
+    // ================================================================
+    function abrirVistaCuenta(avisoTexto, desdePopState) {
+      if (vistaActual === "inicio") scrollPrevioHome = window.scrollY || 0;
+      mostrarSoloVista("cuenta");
+      if (!desdePopState) {
+        window.history.pushState({ vistaVitrina: "cuenta" }, "", urlBaseVitrina + "#cuenta");
+      }
+      window.scrollTo({ top: 0, behavior: "instant" });
+
+      if (usuarioActual) {
+        cuentaView.innerHTML = `
+          <div class="pd-subview-inner">
+            <div class="pd-subview-head">
+              <div>
+                <span class="pd-subview-kicker">SESIÓN ACTIVA</span>
+                <h2 class="pd-subview-title">HOLA, ${escapar(usuarioActual.nombre.toUpperCase())}</h2>
+              </div>
+              <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
+            </div>
+
+            <div class="pd-account-card">
+              <p style="margin:0 0 8px;font-size:0.92rem;color:#57534e;">Cuenta vinculada:</p>
+              <strong style="display:block;font-size:1.05rem;margin-bottom:18px;">${escapar(
+                usuarioActual.identificador
+              )}</strong>
+              <p style="font-size:0.88rem;color:#57534e;margin-bottom:22px;">
+                Tu Lista de deseos (${deseos.length} ${deseos.length === 1 ? "pieza" : "piezas"}) y tu carrito están guardados en esta cuenta.
+              </p>
+              <div style="display:grid;gap:10px;">
+                <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" id="acc-ir-deseos">
+                  VER MI LISTA DE DESEOS (${deseos.length})
+                </button>
+                <button type="button" class="pd-btn-light" style="width:100%;" id="acc-cerrar-sesion">
+                  CERRAR SESIÓN
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        cuentaView.querySelector("#acc-ir-deseos").addEventListener("click", function () {
+          abrirVistaDeseos();
+        });
+        cuentaView.querySelector("#acc-cerrar-sesion").addEventListener("click", function () {
+          usuarioActual = null;
+          deseos = [];
+          carrito = leerStorageJSON(STORAGE_CARRITO_INVITADO, []);
+          window.localStorage.removeItem(STORAGE_SESION_ACTUAL);
+          actualizarCabeceraUsuario();
+          pintarDestacadosHome();
+          irAInicio();
+        });
         return;
       }
 
-      drawerBody.innerHTML = guardados
-        .map((item) => {
-          const gf = obtenerFotosProducto(item);
-          return `
-        <div class="pd-cart-item">
-          <img src="${escapar(gf.principal)}" alt="${escapar(item.nombrePieza)}">
-          <div>
-            <strong style="display:block;font-size:0.92rem;">${escapar(item.nombrePieza)}</strong>
-            <span style="display:block;font-size:0.85rem;color:#57534e;margin:4px 0 10px;">${escapar(
-              formatoPesos.format(item.precio)
-            )}</span>
-            <div style="display:flex;gap:8px;">
-              <button type="button" class="pd-btn-add" style="padding:7px 12px;font-size:0.72rem;" data-quick-add="${escapar(
-                String(item.idProducto)
-              )}">Mover al carrito</button>
-              <button type="button" data-wish-del="${escapar(
-                String(item.idProducto)
-              )}" style="background:none;border:1px solid #d4d1cc;padding:6px 10px;font-size:0.74rem;cursor:pointer;">Quitar</button>
+      let modoRegistro = false;
+      cuentaView.innerHTML = `
+        <div class="pd-subview-inner">
+          <div class="pd-subview-head">
+            <div>
+              <span class="pd-subview-kicker">CUENTA PERSONAL MOVIKA</span>
+              <h2 class="pd-subview-title">TU LISTA DE DESEOS</h2>
             </div>
+            <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
           </div>
-        </div>`;
-        })
-        .join("");
+
+          <div class="pd-account-card">
+            ${
+              avisoTexto
+                ? '<p class="mensaje mensaje-exito" style="margin-bottom:16px;">' + escapar(avisoTexto) + "</p>"
+                : ""
+            }
+            <div class="pd-account-tabs">
+              <button type="button" class="pd-pill-btn activo" id="tab-acc-login">Iniciar sesión</button>
+              <button type="button" class="pd-pill-btn" id="tab-acc-reg">Crear cuenta</button>
+            </div>
+
+            <form id="acc-form" class="formulario" novalidate>
+              <div class="grupo" id="acc-nombre-grupo" hidden>
+                <label for="acc-nombre" class="etiqueta">Tu nombre</label>
+                <input id="acc-nombre" type="text" class="campo" placeholder="Ej. Sofía Hernández">
+              </div>
+
+              <div class="grupo">
+                <label for="acc-id" class="etiqueta">Correo electrónico o WhatsApp (10 dígitos)</label>
+                <input id="acc-id" type="text" class="campo" placeholder="Ej. sofia@correo.com o 5512345678">
+              </div>
+
+              <div class="grupo">
+                <label for="acc-pin" class="etiqueta">PIN de acceso (4 dígitos)</label>
+                <input id="acc-pin" type="password" inputmode="numeric" maxlength="6" class="campo" placeholder="••••">
+              </div>
+
+              <p id="acc-error" role="alert" hidden class="mensaje mensaje-error"></p>
+
+              <button type="submit" id="acc-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
+                ENTRAR A MI LISTA DE DESEOS
+              </button>
+            </form>
+          </div>
+        </div>
+      `;
+
+      const tabLogin = cuentaView.querySelector("#tab-acc-login");
+      const tabReg = cuentaView.querySelector("#tab-acc-reg");
+      const grupoNombre = cuentaView.querySelector("#acc-nombre-grupo");
+      const btnSubmit = cuentaView.querySelector("#acc-submit");
+      const errBox = cuentaView.querySelector("#acc-error");
+
+      function setModo(esReg) {
+        modoRegistro = esReg;
+        tabLogin.classList.toggle("activo", !esReg);
+        tabReg.classList.toggle("activo", esReg);
+        grupoNombre.hidden = !esReg;
+        btnSubmit.textContent = esReg ? "CREAR CUENTA Y GUARDAR DESEOS" : "ENTRAR A MI LISTA DE DESEOS";
+        errBox.hidden = true;
+      }
+
+      tabLogin.addEventListener("click", () => setModo(false));
+      tabReg.addEventListener("click", () => setModo(true));
+
+      cuentaView.querySelector("#acc-form").addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        errBox.hidden = true;
+
+        const nombre = (cuentaView.querySelector("#acc-nombre").value || "").trim();
+        const identificador = normalizarIdentificadorCuenta(cuentaView.querySelector("#acc-id").value);
+        const pin = (cuentaView.querySelector("#acc-pin").value || "").trim();
+
+        if (!identificador || identificador.length < 5) {
+          errBox.textContent = "Ingresa un correo válido o tu WhatsApp a 10 dígitos.";
+          errBox.hidden = false;
+          return;
+        }
+        if (pin.length < 4) {
+          errBox.textContent = "Ingresa un PIN de al menos 4 dígitos.";
+          errBox.hidden = false;
+          return;
+        }
+
+        const cuentasLocales = leerStorageJSON(STORAGE_CUENTAS, {});
+        let cuentaEncontrada = cuentasLocales[identificador] || (await cargarCuentaNube(identificador, pin));
+
+        if (modoRegistro) {
+          if (!nombre) {
+            errBox.textContent = "Escribe tu nombre para crear tu cuenta.";
+            errBox.hidden = false;
+            return;
+          }
+          if (cuentaEncontrada && cuentaEncontrada.pin !== pin) {
+            errBox.textContent = "Esa cuenta ya existe. Inicia sesión con tu PIN.";
+            errBox.hidden = false;
+            return;
+          }
+          usuarioActual = {
+            identificador,
+            nombre,
+            pin,
+            deseos: cuentaEncontrada ? cuentaEncontrada.deseos || [] : [],
+            carrito: carrito.slice(),
+          };
+        } else {
+          if (!cuentaEncontrada) {
+            // Si no existe todavía, facilita crearla al instante
+            setModo(true);
+            errBox.textContent = "No encontramos esa cuenta aún. Escribe tu nombre arriba para registrarla en un paso.";
+            errBox.hidden = false;
+            cuentaView.querySelector("#acc-nombre").focus();
+            return;
+          }
+          if (cuentaEncontrada.pin !== pin) {
+            errBox.textContent = "PIN incorrecto. Inténtalo de nuevo.";
+            errBox.hidden = false;
+            return;
+          }
+          usuarioActual = cuentaEncontrada;
+        }
+
+        deseos = Array.isArray(usuarioActual.deseos) ? usuarioActual.deseos.slice() : [];
+        if (pendienteDeseoId && !deseos.includes(pendienteDeseoId)) {
+          deseos.push(pendienteDeseoId);
+        }
+        pendienteDeseoId = null;
+
+        if (Array.isArray(usuarioActual.carrito) && usuarioActual.carrito.length > 0 && carrito.length === 0) {
+          carrito = usuarioActual.carrito.slice();
+        }
+
+        persistirEstadoUsuario();
+        actualizarCabeceraUsuario();
+        pintarDestacadosHome();
+        reaccionar("celebrar");
+        abrirVistaDeseos();
+      });
     }
+
+    // Escuchar botón Atrás del navegador / mouse / tablet
+    window.addEventListener("popstate", function (ev) {
+      if (mi !== vistaActiva) return;
+      const st = ev.state || { vistaVitrina: "inicio" };
+      if (st.vistaVitrina === "pieza" && st.idProducto) {
+        abrirDetallePieza(st.idProducto, true);
+      } else if (st.vistaVitrina === "catalogo") {
+        abrirCatalogo(st.filtro || "", st.navKey || "todas", true);
+      } else if (st.vistaVitrina === "deseos") {
+        abrirVistaDeseos(true);
+      } else if (st.vistaVitrina === "carrito") {
+        abrirVistaCarrito(true);
+      } else if (st.vistaVitrina === "cuenta") {
+        abrirVistaCuenta("", true);
+      } else {
+        irAInicio(true);
+      }
+    });
 
     // Mega-Menú hover en la barra superior
     const megaMenu = document.getElementById("pd-megamenu");
@@ -974,6 +1766,9 @@
         megaMenu.classList.remove("abierto");
         return;
       }
+      const navDestino = clave === "Novedades" ? "novedades" : clave;
+      const filtroDestino = clave === "Novedades" ? "" : clave;
+
       megaMenu.innerHTML = `
         <div class="pd-mega-col">
           <h4>${escapar(info.col1Titulo)}</h4>
@@ -981,8 +1776,10 @@
             ${info.col1Items
               .map(
                 (txt) =>
-                  '<li><button type="button" data-mega-ir="' +
-                  escapar(clave === "Novedades" ? "" : clave) +
+                  '<li><button type="button" data-abrir-cat="' +
+                  escapar(filtroDestino) +
+                  '" data-nav="' +
+                  escapar(navDestino) +
                   '">' +
                   escapar(txt) +
                   "</button></li>"
@@ -996,8 +1793,10 @@
             ${info.col2Items
               .map(
                 (txt) =>
-                  '<li><button type="button" data-mega-ir="' +
-                  escapar(clave === "Novedades" ? "" : clave) +
+                  '<li><button type="button" data-abrir-cat="' +
+                  escapar(filtroDestino) +
+                  '" data-nav="' +
+                  escapar(navDestino) +
                   '">' +
                   escapar(txt) +
                   "</button></li>"
@@ -1006,11 +1805,11 @@
           </ul>
         </div>
         <div class="pd-mega-cards">
-          <div class="pd-mega-card" data-mega-ir="${escapar(info.card1.tipo)}">
+          <div class="pd-mega-card" data-abrir-cat="${escapar(info.card1.tipo)}" data-nav="${escapar(info.card1.navKey)}">
             <div class="pd-mega-card-img"><img src="${escapar(info.card1.foto)}" alt="${escapar(info.card1.titulo)}"></div>
             <span>${escapar(info.card1.titulo)} &rarr;</span>
           </div>
-          <div class="pd-mega-card" data-mega-ir="${escapar(info.card2.tipo)}">
+          <div class="pd-mega-card" data-abrir-cat="${escapar(info.card2.tipo)}" data-nav="${escapar(info.card2.navKey)}">
             <div class="pd-mega-card-img"><img src="${escapar(info.card2.foto)}" alt="${escapar(info.card2.titulo)}"></div>
             <span>${escapar(info.card2.titulo)} &rarr;</span>
           </div>
@@ -1030,222 +1829,94 @@
       megaMenu.setAttribute("aria-hidden", "true");
     });
 
-    // Filtros y renderizado de productos
-    function pintarFiltros() {
-      const opciones = [
-        { valor: "", etiqueta: "Todas las joyas" },
-        { valor: "Anillo", etiqueta: "Anillos" },
-        { valor: "Collar", etiqueta: "Collares" },
-        { valor: "Aretes", etiqueta: "Aretes" },
-        { valor: "Pulsera", etiqueta: "Pulseras" },
-      ];
-      document.getElementById("vit-filtros").innerHTML = opciones
-        .map(
-          (o) =>
-            '<button type="button" class="pd-pill-btn ' +
-            (o.valor === filtroActual ? "activo" : "") +
-            '" data-vit-tipo="' +
-            escapar(o.valor) +
-            '">' +
-            escapar(o.etiqueta) +
-            "</button>"
-        )
-        .join("");
-
-      contenedor.querySelectorAll(".pd-cat-link").forEach((btn) => {
-        btn.classList.toggle("activa", (btn.getAttribute("data-filtro") || "") === filtroActual);
-      });
-    }
-
-    function pintarProductos() {
-      const lista = document.getElementById("vit-lista");
-      const contador = document.getElementById("vit-contador");
-      const tituloCat = document.getElementById("vit-cat-titulo");
-
-      const base = obtenerCatalogoVitrina();
-      const porTipo =
-        filtroActual === "" ? base : window.Logica.filtrarProductosPorTipo(base, filtroActual);
-      const q = normalizarBusqueda(terminoBusqueda);
-      const visibles = q
-        ? porTipo.filter((pr) =>
-            normalizarBusqueda(
-              [pr.nombrePieza, pr.tipoAccesorio, pr.descripcion, pr.materialPersonalizable].join(" ")
-            ).includes(q)
-          )
-        : porTipo;
-
-      tituloCat.textContent = filtroActual
-        ? (ETIQUETA_FILTRO[filtroActual] || filtroActual).toUpperCase()
-        : "TENDENCIAS DEL MOMENTO";
-      contador.textContent = visibles.length === 1 ? "1 pieza" : visibles.length + " piezas";
-
-      if (visibles.length === 0) {
-        lista.innerHTML = '<p class="vacio" style="grid-column:1/-1;">No encontramos piezas con esa búsqueda.</p>';
-        return;
-      }
-
-      lista.innerHTML = visibles
-        .map((pr) => {
-          const idStr = String(pr.idProducto);
-          const fotos = obtenerFotosProducto(pr);
-          const esFavorito = deseos.includes(idStr);
-          const msgWa = [
-            "Hola Movika Accesorios, me interesa esta pieza de la vitrina:",
-            "• *Pieza:* " + pr.nombrePieza,
-            "• *Categoría:* " + pr.tipoAccesorio,
-            "• *Precio:* " + formatoPesos.format(pr.precio),
-          ].join("\n");
-
-          return `
-            <article class="pd-card">
-              <div class="pd-card-media" data-abrir-pieza="${escapar(idStr)}">
-                <span class="pd-card-tag">${pr.esMuestra ? "Destacado" : escapar(pr.tipoAccesorio)}</span>
-                <button type="button" class="pd-card-wish ${esFavorito ? "guardado" : ""}"
-                        data-wish-id="${escapar(idStr)}" aria-label="Guardar en deseos">
-                  ${esFavorito ? "♥" : "♡"}
-                </button>
-                <img class="pd-img-main" src="${escapar(fotos.principal)}" alt="${escapar(pr.nombrePieza)}" loading="lazy">
-                <img class="pd-img-alt" src="${escapar(fotos.secundaria)}" alt="${escapar(pr.nombrePieza)} detalle" loading="lazy">
-                <span class="pd-card-hover-hint">Ver detalles y tallas &rarr;</span>
-              </div>
-              <div class="pd-card-body">
-                <div>
-                  <div class="pd-card-sub">${escapar(pr.materialPersonalizable || pr.tipoAccesorio)}</div>
-                  <h3 class="pd-card-title" data-abrir-pieza="${escapar(idStr)}">${escapar(pr.nombrePieza)}</h3>
-                  ${pr.descripcion ? '<p class="pd-card-desc">' + escapar(pr.descripcion) + "</p>" : ""}
-                </div>
-                <div>
-                  <div class="pd-card-price">${escapar(formatoPesos.format(pr.precio))}</div>
-                  <div class="pd-card-actions">
-                    <button type="button" class="pd-btn-add" data-add-id="${escapar(idStr)}">Agregar al carrito</button>
-                    <a class="pd-btn-wa" href="https://wa.me/${WHATSAPP_VITRINA}?text=${encodeURIComponent(
-            msgWa
-          )}" target="_blank" rel="noopener" title="Cotizar directo por WhatsApp">WhatsApp</a>
-                  </div>
-                </div>
-              </div>
-            </article>`;
-        })
-        .join("");
-    }
-
-    function seleccionarCategoria(tipo, irAlCatalogo) {
-      filtroActual = tipo || "";
-      megaMenu.classList.remove("abierto");
-      if (piezaSeleccionadaId !== null) {
-        cerrarDetallePieza(false);
-      }
-      reaccionar("rotar", { tema: TEMA_POR_TIPO[filtroActual] || "aqua" });
-      pintarFiltros();
-      pintarProductos();
-      if (irAlCatalogo) {
-        const sec = document.getElementById("vit-catalogo");
-        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-
     // Eventos globales de la vitrina
     contenedor.addEventListener("click", function (e) {
-      if (e.target.closest("#pd-logo-home")) {
-        seleccionarCategoria("", false);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (e.target.closest("#pd-logo-home") || e.target.closest("[data-ir-inicio]")) {
+        irAInicio(false);
         return;
       }
 
-      const volverPdp = e.target.closest("[data-pdp-volver]");
-      if (volverPdp) {
-        const destino = volverPdp.getAttribute("data-pdp-volver");
-        if (destino === "categoria") {
-          seleccionarCategoria(volverPdp.getAttribute("data-tipo") || "", true);
-        } else if (destino === "catalogo") {
-          cerrarDetallePieza(true);
-        } else {
-          cerrarDetallePieza(false);
-        }
+      if (e.target.closest("#hero-explorar-catalogo")) {
+        abrirCatalogo("", "todas");
         return;
       }
 
-      if (e.target.closest("#hero-explorar") || e.target.closest("#hero-ver-destacados")) {
-        const sec = document.getElementById("vit-catalogo");
-        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (e.target.closest("#btn-abrir-cuenta") || e.target.closest("#ft-abrir-cuenta")) {
+        abrirVistaCuenta("");
         return;
       }
-      if (e.target.closest("#btn-abrir-carrito") || e.target.closest("#ft-abrir-carrito")) {
-        abrirDrawer("carrito");
-        return;
-      }
+
       if (e.target.closest("#btn-abrir-deseos") || e.target.closest("#ft-abrir-deseos")) {
-        abrirDrawer("deseos");
-        return;
-      }
-      if (
-        e.target.closest("#pd-drawer-close") ||
-        e.target === backdrop ||
-        e.target.closest("#btn-continuar-comprando")
-      ) {
-        cerrarDrawer();
+        abrirVistaDeseos();
         return;
       }
 
-      // Ignorar botones internos de la tarjeta antes de abrir detalle
-      const wishBtn = e.target.closest("[data-wish-id], [data-wish-del]");
+      if (e.target.closest("#btn-abrir-carrito") || e.target.closest("#ft-abrir-carrito")) {
+        abrirVistaCarrito();
+        return;
+      }
+
+      const wishBtn = e.target.closest("[data-wish-id]");
       if (wishBtn) {
         e.stopPropagation();
-        const id = wishBtn.getAttribute("data-wish-id") || wishBtn.getAttribute("data-wish-del");
-        alternarDeseo(id);
-        if (wishBtn.hasAttribute("data-wish-del")) pintarDrawerDeseos();
+        alternarDeseo(wishBtn.getAttribute("data-wish-id"));
         return;
       }
 
-      const addBtn = e.target.closest("[data-add-id], [data-quick-add]");
+      const addBtn = e.target.closest("[data-add-id]");
       if (addBtn) {
         e.stopPropagation();
-        const id = addBtn.getAttribute("data-add-id") || addBtn.getAttribute("data-quick-add");
+        const id = addBtn.getAttribute("data-add-id");
         const prod = obtenerCatalogoVitrina().find((p) => String(p.idProducto) === String(id));
         if (prod) agregarAlCarrito(prod);
         return;
       }
 
-      const abrirPieza = e.target.closest("[data-abrir-pieza]");
-      if (abrirPieza) {
-        abrirDetallePieza(abrirPieza.getAttribute("data-abrir-pieza"));
-        return;
-      }
-
+      // Abrir catálogo desde menú superior, botones "Ver todos" o footer
       const catNav = e.target.closest(".pd-cat-link");
       if (catNav) {
-        seleccionarCategoria(catNav.getAttribute("data-filtro") || "", true);
-        return;
-      }
-      const megaBtn = e.target.closest("[data-mega-ir]");
-      if (megaBtn) {
-        seleccionarCategoria(megaBtn.getAttribute("data-mega-ir") || "", true);
-        return;
-      }
-      const irTipo = e.target.closest("[data-ir-tipo]");
-      if (irTipo) {
-        seleccionarCategoria(irTipo.getAttribute("data-ir-tipo") || "", true);
-        return;
-      }
-      const pill = e.target.closest("[data-vit-tipo]");
-      if (pill) {
-        seleccionarCategoria(pill.getAttribute("data-vit-tipo") || "", false);
-        return;
-      }
-      const sbcBtn = e.target.closest("[data-sbc-tipo]");
-      if (sbcBtn) {
-        seleccionarCategoria(sbcBtn.getAttribute("data-sbc-tipo") || "", true);
+        abrirCatalogo(catNav.getAttribute("data-filtro") || "", catNav.getAttribute("data-nav-key") || "todas");
         return;
       }
 
+      const abrirCat = e.target.closest("[data-abrir-cat]");
+      if (abrirCat) {
+        e.stopPropagation();
+        abrirCatalogo(abrirCat.getAttribute("data-abrir-cat") || "", abrirCat.getAttribute("data-nav") || "todas");
+        return;
+      }
+
+      const sbcBtn = e.target.closest("[data-sbc-tipo]");
+      if (sbcBtn) {
+        const t = sbcBtn.getAttribute("data-sbc-tipo") || "";
+        abrirCatalogo(t, t || "todas");
+        return;
+      }
+
+      const pill = e.target.closest("[data-vit-tipo]");
+      if (pill) {
+        abrirCatalogo(pill.getAttribute("data-vit-tipo") || "", pill.getAttribute("data-vit-nav") || "todas");
+        return;
+      }
+
+      // Clic en cualquier imagen del escaparate o tarjeta -> abre ESA pieza exacta
+      const piezaDirecta = e.target.closest("[data-pieza-directa], [data-abrir-pieza]");
+      if (piezaDirecta && !e.target.closest(".pd-hero-gem-dock")) {
+        const idPieza =
+          piezaDirecta.getAttribute("data-pieza-directa") || piezaDirecta.getAttribute("data-abrir-pieza");
+        if (idPieza) abrirDetallePieza(idPieza);
+        return;
+      }
+
+      // Controles de cantidad en vista Carrito
       const btnMas = e.target.closest("[data-cart-mas]");
       if (btnMas) {
         const i = Number(btnMas.getAttribute("data-cart-mas"));
         if (carrito[i]) {
           carrito[i].cantidad += 1;
-          guardarStorageJSON(STORAGE_CARRITO, carrito);
-          actualizarBadges();
-          pintarDrawerCarrito();
+          persistirEstadoUsuario();
+          actualizarCabeceraUsuario();
+          pintarVistaCarrito();
         }
         return;
       }
@@ -1256,9 +1927,9 @@
         if (carrito[i]) {
           if (carrito[i].cantidad > 1) carrito[i].cantidad -= 1;
           else carrito.splice(i, 1);
-          guardarStorageJSON(STORAGE_CARRITO, carrito);
-          actualizarBadges();
-          pintarDrawerCarrito();
+          persistirEstadoUsuario();
+          actualizarCabeceraUsuario();
+          pintarVistaCarrito();
         }
         return;
       }
@@ -1267,13 +1938,13 @@
       if (btnDel) {
         const i = Number(btnDel.getAttribute("data-cart-del"));
         carrito.splice(i, 1);
-        guardarStorageJSON(STORAGE_CARRITO, carrito);
-        actualizarBadges();
-        pintarDrawerCarrito();
+        persistirEstadoUsuario();
+        actualizarCabeceraUsuario();
+        pintarVistaCarrito();
       }
     });
 
-    // Hover en "Compra por categoría" cambia la galería
+    // Hover en "Compra por categoría" cambia las 2 piezas de vista previa
     contenedor.addEventListener("mouseover", function (e) {
       const sbc = e.target.closest("[data-sbc-tipo]");
       if (!sbc) return;
@@ -1281,41 +1952,40 @@
       if (tipo === categoriaHoverSBC) return;
       categoriaHoverSBC = tipo;
       contenedor.querySelectorAll("[data-sbc-tipo]").forEach((el) => el.classList.toggle("activo", el === sbc));
-      const imgMain = document.getElementById("pd-sbc-img-main");
-      const imgSec = document.getElementById("pd-sbc-img-sec");
-      if (imgMain) imgMain.src = FOTOS_JOYERIA[tipo] || FOTOS_JOYERIA.General;
-      if (imgSec) imgSec.src = FOTOS_SECUNDARIAS[tipo] || FOTOS_SECUNDARIAS.General;
+      actualizarGaleriaSBC(tipo);
     });
 
-    drawerBody.addEventListener("input", function (e) {
+    carritoView.addEventListener("input", function (e) {
       const notaInput = e.target.closest("[data-cart-nota]");
       if (!notaInput) return;
       const i = Number(notaInput.getAttribute("data-cart-nota"));
       if (carrito[i]) {
         carrito[i].personalizacion = notaInput.value;
-        guardarStorageJSON(STORAGE_CARRITO, carrito);
+        persistirEstadoUsuario();
       }
     });
 
     document.getElementById("vit-buscar").addEventListener("input", function (e) {
       terminoBusqueda = e.target.value;
-      if (piezaSeleccionadaId !== null) {
-        cerrarDetallePieza(true);
+      if (vistaActual !== "catalogo") {
+        abrirCatalogo("", "todas");
+      } else {
+        pintarProductosCatalogo();
       }
-      pintarProductos();
     });
 
-    actualizarBadges();
-    pintarFiltros();
-    pintarProductos();
+    actualizarCabeceraUsuario();
+    actualizarMenuActivo();
+    actualizarEscaparateInicial();
+    pintarDestacadosHome();
 
     try {
       productosReales = (await window.Datos.obtenerProductos()).slice().reverse();
       if (mi !== vistaActiva) return;
-      pintarProductos();
-    } catch (_) {
-      // Mantiene las piezas destacadas de respaldo si falla la conexión
-    }
+      actualizarEscaparateInicial();
+      pintarDestacadosHome();
+      if (vistaActual === "catalogo") pintarProductosCatalogo();
+    } catch (_) {}
   }
 
   // ==================================================================
@@ -1343,9 +2013,9 @@
 
     <div class="grupo fila-doble">
     <div>
-    <label for="cli-metal" class="etiqueta">Metal preferido</label>
+    <label for="cli-metal" class="etiqueta">Material preferido</label>
     <input id="cli-metal" name="metalPreferido" type="text" autocomplete="off"
-    placeholder="Ej. Plata 925" class="campo">
+    value="Plata 925" placeholder="Ej. Plata 925" class="campo">
     </div>
     <div>
     <label for="cli-talla" class="etiqueta">Talla</label>
@@ -1435,7 +2105,7 @@
       lista.innerHTML = clientes
         .map((c) => {
           const datos = [
-            c.metalPreferido ? "Metal: " + escapar(c.metalPreferido) : "",
+            c.metalPreferido ? "Material: " + escapar(c.metalPreferido) : "",
             c.talla ? "Talla: " + escapar(c.talla) : "",
             c.fechaImportante ? "Fecha importante: " + formatearFecha(c.fechaImportante) : "",
           ].filter(Boolean);
@@ -1502,6 +2172,7 @@
       bloquearEnvio(form, false);
       if (mi !== vistaActiva) return;
       form.reset();
+      form.querySelector("#cli-metal").value = "Plata 925";
       reaccionar("celebrar");
       mostrarMensaje(contenedor.querySelector("#cli-exito"), "Cliente guardado: " + cliente.nombre + ".");
       await pintarLista();
@@ -1568,7 +2239,7 @@
     <div class="grupo">
     <label for="cat-nombre" class="etiqueta">Nombre de la pieza <span class="obligatorio">*</span></label>
     <input id="cat-nombre" name="nombrePieza" type="text" autocomplete="off"
-    placeholder="Ej. Anillo luna" class="campo">
+    placeholder="Ej. Collar luna Plata 925" class="campo">
     </div>
 
     <div class="grupo fila-doble">
@@ -1592,9 +2263,9 @@
     </div>
 
     <div class="grupo">
-    <label for="cat-material" class="etiqueta">Material personalizable</label>
+    <label for="cat-material" class="etiqueta">Material</label>
     <input id="cat-material" name="materialPersonalizable" type="text" autocomplete="off"
-    placeholder="Ej. Plata 925" class="campo">
+    value="Plata 925" placeholder="Plata 925" class="campo">
     </div>
 
     <div class="grupo">
@@ -1692,6 +2363,7 @@
       quitarFotoActual = false;
       limpiarUrlTemporal();
       form.reset();
+      form.querySelector("#cat-material").value = "Plata 925";
       actualizarVistaPreviaFoto("", "");
       contenedor.querySelector("#cat-titulo").textContent = "Registrar pieza";
       btnGuardar.textContent = "Guardar pieza";
@@ -1777,7 +2449,7 @@
             </div>
           </div>
           ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
-          ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
+          ${pr.materialPersonalizable ? "<p>Material: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
           <div class="acciones">
             <button type="button" class="boton boton-chico" data-editar-producto="${pr.idProducto}">Editar</button>
             <button type="button" class="boton boton-chico" data-eliminar-producto="${pr.idProducto}">Eliminar</button>
@@ -1829,7 +2501,7 @@
         form.querySelector("#cat-tipo").value = pieza.tipoAccesorio;
         form.querySelector("#cat-precio").value = pieza.precio;
         form.querySelector("#cat-descripcion").value = pieza.descripcion || "";
-        form.querySelector("#cat-material").value = pieza.materialPersonalizable || "";
+        form.querySelector("#cat-material").value = pieza.materialPersonalizable || "Plata 925";
         actualizarVistaPreviaFoto(imagenUrlActual, "Fotografía actual guardada");
 
         contenedor.querySelector("#cat-titulo").textContent = "Editar pieza #" + id;
@@ -1870,7 +2542,7 @@
         tipoAccesorio: String(f.get("tipoAccesorio") || ""),
         precio: String(f.get("precio") || "").trim(),
         descripcion: String(f.get("descripcion") || "").trim(),
-        materialPersonalizable: String(f.get("materialPersonalizable") || "").trim(),
+        materialPersonalizable: String(f.get("materialPersonalizable") || "").trim() || "Plata 925",
       };
 
       const resultado = window.Logica.validarProducto(producto);
@@ -1962,7 +2634,7 @@
           <tr>
             <td>
               <strong>${escapar(nombre)}</strong>
-              ${pa.personalizacion ? '<div class="pers">Personalización: ' + escapar(pa.personalizacion) + "</div>" : ""}
+              ${pa.personalizacion ? '<div class="pers">Detalle / Regalo: ' + escapar(pa.personalizacion) + "</div>" : ""}
             </td>
             <td class="num">${pa.cantidad}</td>
             <td class="num">${escapar(formatoPesos.format(pa.precioUnitario))}</td>
@@ -2016,7 +2688,7 @@
     <div class="encabezado">
       <div>
         <h1 class="marca">MOVIKA ACCESORIOS</h1>
-        <div class="sub">Nota de remisión y comprobante de pedido</div>
+        <div class="sub">Nota de remisión y comprobante de pedido · Plata 925</div>
       </div>
       <div class="folio">
         <strong>Pedido #${pedido.idPedido}</strong>
@@ -2130,8 +2802,8 @@
                 <input id="ped-cantidad" type="number" min="1" step="1" value="1" inputmode="numeric" class="campo">
               </div>
               <div>
-                <label for="ped-personalizacion" class="etiqueta">Personalización</label>
-                <input id="ped-personalizacion" type="text" autocomplete="off" placeholder="Ej. Inicial A" class="campo">
+                <label for="ped-personalizacion" class="etiqueta">Talla o nota de regalo</label>
+                <input id="ped-personalizacion" type="text" autocomplete="off" placeholder="Ej. Talla 7 · Para regalo con bolsa" class="campo">
               </div>
             </div>
 
@@ -2194,7 +2866,7 @@
               <div class="info">
                 <strong>${escapar(p.nombre)}</strong>
                 <span>${p.cantidad} × ${escapar(formatoPesos.format(p.precioUnitario))} = ${escapar(formatoPesos.format(subtotal))}</span>
-                ${p.personalizacion ? "<span>Personalización: " + escapar(p.personalizacion) + "</span>" : ""}
+                ${p.personalizacion ? "<span>Detalle / Regalo: " + escapar(p.personalizacion) + "</span>" : ""}
               </div>
               <button type="button" class="boton boton-chico" data-quitar="${i}">Quitar</button>
             </div>`;
@@ -2646,7 +3318,7 @@
                     <div class="info">
                       <strong>${escapar(producto ? producto.nombrePieza : "Pieza descontinuada")}</strong>
                       <span>${pa.cantidad} × ${escapar(formatoPesos.format(pa.precioUnitario))} = ${escapar(formatoPesos.format(pa.subtotal))}</span>
-                      ${pa.personalizacion ? "<span>Personalización: " + escapar(pa.personalizacion) + "</span>" : ""}
+                      ${pa.personalizacion ? "<span>Detalle / Regalo: " + escapar(pa.personalizacion) + "</span>" : ""}
                     </div>
                   </div>`;
               })
@@ -2923,7 +3595,6 @@
       return;
     }
 
-    // Modo Vitrina Pública (?vitrina): no exige sesión ni muestra herramientas internas
     if (esModoVitrina()) {
       try {
         await window.Datos.inicializarDatos();
