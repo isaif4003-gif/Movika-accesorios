@@ -88,6 +88,7 @@
 
   async function cargarProductos() {
     const delDom = extraerDesdeDOM();
+    if (window.__mvForzarRecargaCatalogo) { cacheProductos = null; window.__mvForzarRecargaCatalogo = false; }
     if (Array.isArray(cacheProductos) && cacheProductos.length) {
       delDom.forEach((d) => {
         const hit = cacheProductos.find((c) => norm(c.nombre) === norm(d.nombre));
