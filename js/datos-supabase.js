@@ -6,13 +6,29 @@
 
   const BUCKET_FOTOS = "productos";
 
+  const cfg =
+    window.SUPABASE_CONFIG ||
+    window.CONFIG_SUPABASE ||
+    (typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : null) ||
+    (typeof CONFIG_SUPABASE !== "undefined" ? CONFIG_SUPABASE : null) ||
+    {};
+
   const url =
     window.SUPABASE_URL ||
-    (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.url) ||
+    (typeof SUPABASE_URL !== "undefined" ? SUPABASE_URL : "") ||
+    cfg.url ||
+    cfg.supabaseUrl ||
     "";
+
   const anonKey =
     window.SUPABASE_ANON_KEY ||
-    (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.anonKey) ||
+    window.SUPABASE_KEY ||
+    (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "") ||
+    (typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : "") ||
+    cfg.anonKey ||
+    cfg.claveAnon ||
+    cfg.key ||
+    cfg.publicKey ||
     "";
 
   const cliente =
