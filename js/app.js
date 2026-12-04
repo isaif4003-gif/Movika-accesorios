@@ -1642,7 +1642,7 @@
           <div class="pd-subview-head">
             <div>
               <span class="pd-subview-kicker">CUENTA PERSONAL MOVIKA</span>
-              <h2 class="pd-subview-title">TU LISTA DE DESEOS</h2>
+              <h2 class="pd-subview-title">TU CUENTA · DESEOS Y CARRITO</h2>
             </div>
             <button type="button" class="pd-pill-btn" data-ir-inicio>&larr; Volver al inicio</button>
           </div>
@@ -1677,7 +1677,7 @@
               <p id="acc-error" role="alert" hidden class="mensaje mensaje-error"></p>
 
               <button type="submit" id="acc-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
-                ENTRAR A MI LISTA DE DESEOS
+                ENTRAR A MI CUENTA
               </button>
             </form>
           </div>
@@ -1695,7 +1695,7 @@
         tabLogin.classList.toggle("activo", !esReg);
         tabReg.classList.toggle("activo", esReg);
         grupoNombre.hidden = !esReg;
-        btnSubmit.textContent = esReg ? "CREAR CUENTA Y GUARDAR DESEOS" : "ENTRAR A MI LISTA DE DESEOS";
+        btnSubmit.textContent = esReg ? "CREAR CUENTA Y GUARDAR DATOS" : "ENTRAR A MI CUENTA";
         errBox.hidden = true;
       }
 
@@ -1722,7 +1722,8 @@
         }
 
         const cuentasLocales = leerStorageJSON(STORAGE_CUENTAS, {});
-        let cuentaEncontrada = cuentasLocales[identificador] || (await cargarCuentaNube(identificador, pin));
+        const cuentaNube = await cargarCuentaNube(identificador, pin);
+        let cuentaEncontrada = cuentaNube || cuentasLocales[identificador] || null;
 
         if (modoRegistro) {
           if (!nombre) {
@@ -1740,11 +1741,10 @@
             nombre,
             pin,
             deseos: cuentaEncontrada ? cuentaEncontrada.deseos || [] : [],
-            carrito: carrito.slice(),
+            carrito: cuentaEncontrada ? cuentaEncontrada.carrito || [] : [],
           };
         } else {
           if (!cuentaEncontrada) {
-            // Si no existe todavía, facilita crearla al instante
             setModo(true);
             errBox.textContent = "No encontramos esa cuenta aún. Escribe tu nombre arriba para registrarla en un paso.";
             errBox.hidden = false;
@@ -1765,9 +1765,32 @@
         }
         pendienteDeseoId = null;
 
-        if (Array.isArray(usuarioActual.carrito) && usuarioActual.carrito.length > 0 && carrito.length === 0) {
-          carrito = usuarioActual.carrito.slice();
-        }
+        // Combinar carrito guardado en Supabase con piezas agregadas antes de iniciar sesión
+        const carritoNube = Array.isArray(usuarioActual.carrito) ? usuarioActual.carrito.slice() : [];
+        const carritoInvitado = Array.isArray(carrito) ? carrito.slice() : [];
+        const carritoCombinado = carritoNube.slice();
+        carritoInvitado.forEach((itemInv) => {
+          const claveInv = [
+            itemInv.idProducto,
+            itemInv.talla || "",
+            itemInv.nota || itemInv.detalle || itemInv.personalizacion || "",
+          ].join("::");
+          const existente = carritoCombinado.find(
+            (it) =>
+              [
+                it.idProducto,
+                it.talla || "",
+                it.nota || it.detalle || it.personalizacion || "",
+              ].join("::") === claveInv
+          );
+          if (existente) {
+            existente.cantidad = Number(existente.cantidad || 1) + Number(itemInv.cantidad || 1);
+          } else {
+            carritoCombinado.push({ ...itemInv });
+          }
+        });
+        carrito = carritoCombinado;
+        window.localStorage.removeItem(STORAGE_CARRITO_INVITADO);
 
         persistirEstadoUsuario();
         actualizarCabeceraUsuario();
