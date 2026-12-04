@@ -1,7 +1,11 @@
 (function () {
   const SUPABASE_URL = "https://jciqkpdbsmypbdabqlej.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaXFrcGRic215cGJkYWJxbGVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTQ0MDIsImV4cCI6MjExMTgzMDQwMn0.Op-dhdEJ7FfR8vRcwuadnVLfBsN__TUCidsr1bpztgU";
-  const IMG_FALLBACK = "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80";
+  const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9." +
+    "eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaXFrcGRic215cGJkYWJxbGVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTQ0MDIsImV4cCI6MjExMTgzMDQwMn0." +
+    "Op-dhdEJ7FfR8vRcwuadnVLfBsN__TUCidsr1bpztgU";
+  const IMG_FALLBACK =
+    "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80";
 
   let cacheProductos = null;
 
@@ -23,11 +27,16 @@
   }
 
   function formatoPrecio(n) {
-    return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MXN";
+    return "$" + Number(n || 0).toLocaleString("es-MX", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + " MXN";
   }
 
   function extraerDesdeDOM() {
-    const tarjetas = Array.from(document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article, div")).filter((el) => {
+    const tarjetas = Array.from(
+      document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article, div")
+    ).filter((el) => {
       if (el.closest("#mv-spot-drawer, #mv-chat-panel, header, footer")) return false;
       const img = el.querySelector("img");
       const txt = el.textContent || "";
@@ -42,7 +51,9 @@
       const lineas = (card.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
       const precioLinea = lineas.find((l) => /^\$\s*[\d,.]+/.test(l)) || "$0";
       const precioNum = Number(precioLinea.replace(/[^0-9.]/g, "")) || 0;
-      const nombre = lineas.find((l) => !/^(nuevo|plata ley|agregar|whatsapp|\$|detalle|ver )/i.test(l) && l.length >= 4) || "Pieza Movika";
+      const nombre = lineas.find(
+        (l) => !/^(nuevo|plata ley|agregar|whatsapp|\$|detalle|ver )/i.test(l) && l.length >= 4
+      ) || "Pieza Movika";
       const key = norm(nombre);
       if (vistos.has(key)) return;
       vistos.add(key);
@@ -166,7 +177,7 @@
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
       }
       .mv-srch-card {
-        border: 1px solid #ece9e2; background: #ffffff;
+        border: 1px solid #ece9e2; background: #ffffff; cursor: pointer;
         display: flex; flex-direction: column; transition: border-color .2s ease;
       }
       .mv-srch-card:hover { border-color: #111111; }
@@ -219,6 +230,20 @@
     cargarProductos();
 
     let filtroCategoria = "todas";
+    let bloqueandoScroll = false;
+
+    const origScrollTo = window.scrollTo.bind(window);
+    const origScrollIntoView = Element.prototype.scrollIntoView;
+
+    window.scrollTo = function (...args) {
+      if (bloqueandoScroll) return;
+      return origScrollTo(...args);
+    };
+
+    Element.prototype.scrollIntoView = function (...args) {
+      if (bloqueandoScroll) return;
+      return origScrollIntoView.apply(this, args);
+    };
 
     const overlay = document.createElement("div");
     overlay.id = "mv-spot-drawer";
@@ -299,7 +324,7 @@
       }
 
       cardsEl.innerHTML = filtrados.map((p, idx) => `
-        <article class="mv-srch-card">
+        <article class="mv-srch-card" data-idx="${idx}" data-pieza-id="${esc(p.id)}">
           <div class="mv-srch-thumb">
             <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
           </div>
@@ -307,7 +332,7 @@
             <span class="mv-srch-meta">${esc(p.material)} · ${esc(p.categoria)}</span>
             <h5 class="mv-srch-title">${esc(p.nombre)}</h5>
             <div class="mv-srch-price">${esc(formatoPrecio(p.precio))}</div>
-            <button type="button" class="mv-srch-btn" data-idx="${idx}" data-pieza-id="${esc(p.id)}">Ver pieza</button>
+            <button type="button" class="mv-srch-btn">Ver pieza</button>
           </div>
         </article>
       `).join("");
@@ -324,14 +349,79 @@
       overlay.classList.remove("abierto");
     }
 
-    // No abrir ni robar foco al hacer clic; abrir en cuanto el usuario empieza a escribir
-    input.addEventListener("input", () => {
+    function irAArticuloEspecifico(item, rawId) {
+      bloqueandoScroll = false;
+      cerrarDrawer();
+
+      const buscarPieza = () => {
+        if (item && item.domRef && document.body.contains(item.domRef)) return item.domRef;
+        if (rawId && !String(rawId).startsWith("dom-")) {
+          const porId = document.querySelector(`[data-pieza-id="${rawId}"], [data-id="${rawId}"]`);
+          if (porId) return porId;
+        }
+        if (item && item.nombre) {
+          const objetivo = norm(item.nombre);
+          const cards = Array.from(
+            document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article")
+          );
+          return cards.find(
+            (el) => !el.closest("#mv-spot-drawer, #mv-chat-panel") && norm(el.textContent).includes(objetivo)
+          ) || null;
+        }
+        return null;
+      };
+
+      let destino = buscarPieza();
+
+      if (!destino || destino.offsetParent === null) {
+        const navCatalogo = Array.from(document.querySelectorAll("a, button, [data-vista], [data-tab]")).find((el) => {
+          if (el.closest("#mv-spot-drawer, #mv-chat-panel, footer")) return false;
+          const t = norm(el.textContent);
+          return t === "catalogo" || t === "coleccion" || t === "joyeria" || t === "ver todo";
+        });
+        if (navCatalogo) navCatalogo.click();
+      }
+
+      setTimeout(() => {
+        destino = buscarPieza();
+        if (!destino) return;
+        origScrollIntoView.call(destino, { behavior: "smooth", block: "center" });
+        const prevOutline = destino.style.outline;
+        destino.style.outline = "2px solid #111111";
+        destino.style.outlineOffset = "4px";
+        setTimeout(() => { destino.style.outline = prevOutline; }, 1800);
+        const clickTarget = destino.querySelector("img, button, a") || destino;
+        clickTarget.click();
+      }, 120);
+    }
+
+    function manejarEscritura(e) {
+      e.stopImmediatePropagation();
+      bloqueandoScroll = true;
+      clearTimeout(manejarEscritura._t);
+      manejarEscritura._t = setTimeout(() => {
+        bloqueandoScroll = false;
+      }, 450);
+
       if (input.value.trim().length > 0) {
         abrirDrawer();
       } else {
         cerrarDrawer();
       }
+    }
+
+    ["input", "keyup", "change", "search"].forEach((evt) => {
+      input.addEventListener(evt, manejarEscritura, { capture: true });
     });
+
+    const formPadre = input.closest("form");
+    if (formPadre) {
+      formPadre.addEventListener("submit", (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (input.value.trim().length > 0) abrirDrawer();
+      }, { capture: true });
+    }
 
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -339,9 +429,10 @@
         input.blur();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        abrirDrawer();
+        e.stopImmediatePropagation();
+        if (input.value.trim().length > 0) abrirDrawer();
       }
-    });
+    }, { capture: true });
 
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay || e.target.id === "mv-srch-close") cerrarDrawer();
@@ -371,17 +462,10 @@
     });
 
     cardsEl.addEventListener("click", (e) => {
-      const btn = e.target.closest(".mv-srch-btn");
-      if (!btn) return;
-      const item = (cardsEl._items || [])[Number(btn.dataset.idx)];
-      cerrarDrawer();
-      if (item && item.domRef) {
-        const trigger = item.domRef.querySelector("button, a, img") || item.domRef;
-        trigger.click();
-        return;
-      }
-      const card = document.querySelector(`[data-pieza-id="${btn.dataset.piezaId}"], [data-id="${btn.dataset.piezaId}"]`);
-      if (card) card.click();
+      const card = e.target.closest(".mv-srch-card");
+      if (!card) return;
+      const item = (cardsEl._items || [])[Number(card.dataset.idx)];
+      irAArticuloEspecifico(item, card.dataset.piezaId);
     });
 
     overlay.querySelector("#mv-srch-ai-link").addEventListener("click", () => {
