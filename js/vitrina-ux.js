@@ -52,192 +52,167 @@
     if (!overlay) {
       overlay = document.createElement("div");
       overlay.id = "mv-servicio-modal";
-      overlay.style.cssText = "position:fixed;inset:0;z-index:140;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:150;background:rgba(17,17,17,.48);display:flex;align-items:center;justify-content:center;padding:16px;";
       overlay.innerHTML = `
-        <div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.28);border:1px solid #e7e2d8;position:relative;">
+        <div style="background:#fff;border-radius:4px;max-width:440px;width:100%;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.22);border:1px solid #e7e2d8;position:relative;">
           <button type="button" id="mv-srv-close" aria-label="Cerrar" style="position:absolute;top:12px;right:14px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:#111;">&times;</button>
           <h3 id="mv-srv-title" style="font-family:Georgia,serif;font-size:1.15rem;margin:0 0 12px;color:#111;"></h3>
           <div id="mv-srv-body" style="font-size:.86rem;"></div>
         </div>`;
       document.body.appendChild(overlay);
-      overlay.addEventListener("click", (e) => { if (e.target === overlay || e.target.id === "mv-srv-close") overlay.style.display = "none"; });
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay || e.target.id === "mv-srv-close") overlay.style.display = "none";
+      });
     }
     overlay.querySelector("#mv-srv-title").textContent = info.titulo;
     overlay.querySelector("#mv-srv-body").innerHTML = info.html;
     overlay.style.display = "flex";
   }
 
-  function activarServicioYBusqueda() {
-    if (!esVitrina()) return;
-
-    document.querySelectorAll("a, button, li, span, p").forEach((el) => {
-      if (el.children.length > 0) return;
-      const t = norm(el.textContent);
-      if (t.includes("guia de tallas") || t.includes("cuidado de plata") || t.includes("puntos de entrega")) {
-        el.style.cursor = "pointer";
-      }
-    });
-
-    document.addEventListener("click", (ev) => {
-      const target = ev.target.closest("a, button, li, span, p");
-      if (!target || target.closest("#mv-servicio-modal, #mv-chat-panel")) return;
-      const t = norm(target.textContent);
-      if (t.includes("guia de tallas")) { ev.preventDefault(); abrirModalServicio("tallas"); }
-      else if (t.includes("cuidado de plata")) { ev.preventDefault(); abrirModalServicio("cuidado"); }
-      else if (t.includes("puntos de entrega")) { ev.preventDefault(); abrirModalServicio("entregas"); }
-    });
-
-    const inputs = Array.from(document.querySelectorAll("input")).filter((inp) => {
-      if (inp.id === "mv-chat-input" || inp.type === "hidden" || inp.type === "password") return false;
-      const meta = norm(`${inp.type} ${inp.id} ${inp.name} ${inp.className} ${inp.placeholder}`);
-      return inp.type === "search" || /busc|search|filtrar|pieza|joya|anillo/.test(meta);
-    });
-
-    function obtenerCards() {
-      const directas = Array.from(document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, .vitrina-card"));
-      if (directas.length) return directas;
-      const grids = Array.from(document.querySelectorAll("section, main, div")).filter((el) => {
-        const hijos = Array.from(el.children);
-        return hijos.length >= 2 && hijos.every((h) => /\$/.test(h.textContent) && h.querySelector("img"));
-      });
-      return grids.length ? Array.from(grids[0].children) : [];
-    }
-
-    function filtrarCatalogo(consultaRaw, hacerScroll) {
-      const q = norm(consultaRaw);
-      const tokens = q.split(/\s+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ""));
-      const cards = obtenerCards();
-      if (!cards.length) return;
-
-      let visibles = 0;
-      cards.forEach((card) => {
-        const textoCard = norm(card.textContent);
-        const coincide = !tokens.length || tokens.every((tok) => textoCard.includes(tok));
-        card.style.display = coincide ? "" : "none";
-        if (coincide) visibles++;
-      });
-
-      const contenedor = cards[0].parentElement;
-      if (contenedor) {
-        let aviso = document.getElementById("mv-search-empty");
-        if (!aviso) {
-          aviso = document.createElement("p");
-          aviso.id = "mv-search-empty";
-          aviso.style.cssText = "grid-column:1/-1;text-align:center;padding:28px 16px;color:#57534e;font-size:.92rem;display:none;";
-          contenedor.appendChild(aviso);
-        }
-        if (tokens.length && visibles === 0) {
-          aviso.textContent = `No encontramos piezas para "${consultaRaw.trim()}". Prueba buscar "anillo", "collar" o "plata".`;
-          aviso.style.display = "block";
-        } else {
-          aviso.style.display = "none";
-        }
-        if (hacerScroll && tokens.length) {
-          contenedor.scrollIntoView({ behavior: "smooth", block: "start" });
-        }
-      }
-    }
-
-    inputs.forEach((inp) => {
-      const form = inp.closest("form");
-      if (form) {
-        form.addEventListener("submit", (e) => {
-          e.preventDefault();
-          filtrarCatalogo(inp.value, true);
-        });
-      }
-      inp.addEventListener("input", () => filtrarCatalogo(inp.value, false));
-      inp.addEventListener("search", () => filtrarCatalogo(inp.value, false));
-      inp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          filtrarCatalogo(inp.value, true);
-        }
-      });
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(activarServicioYBusqueda, 450));
-  } else {
-    setTimeout(activarServicioYBusqueda, 450);
-  }
-})();
-
-(function () {
-  function ajustarEsquinaDerechaPC() {
-    const fixedEls = Array.from(document.querySelectorAll("*")).filter((el) => {
-      if (el.id === "mv-chat-launcher" || el.id === "mv-chat-panel" || el.id === "mv-spot-backdrop") return false;
-      const st = window.getComputedStyle(el);
-      if (st.position !== "fixed") return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 40 && r.height > 20 && r.right > window.innerWidth - 160 && r.bottom > window.innerHeight - 240;
-    });
-
-    let gemaEl = null;
-    let precioPillEl = null;
-
-    fixedEls.forEach((el) => {
-      const txt = (el.textContent || "").toUpperCase();
-      if (txt.includes("GEMA")) gemaEl = el;
-      else if (txt.includes("MXN") || txt.includes("$")) precioPillEl = el;
-    });
-
-    if (window.innerWidth >= 769) {
-      if (precioPillEl) {
-        precioPillEl.style.bottom = "20px";
-        precioPillEl.style.right = "24px";
-        precioPillEl.style.zIndex = "95";
-      }
-      if (gemaEl) {
-        const altoPill = precioPillEl ? Math.ceil(precioPillEl.getBoundingClientRect().height) : 48;
-        gemaEl.style.bottom = (altoPill + 34) + "px";
-        gemaEl.style.right = "24px";
-        gemaEl.style.zIndex = "96";
-      }
-    } else {
-      if (precioPillEl) { precioPillEl.style.bottom = ""; precioPillEl.style.right = ""; }
-      if (gemaEl) { gemaEl.style.bottom = ""; gemaEl.style.right = ""; }
-    }
-  }
-
-  function estilizarHoverServicioCliente() {
-    if (!document.getElementById("mv-servicio-hover-css")) {
+  function unificarAnimacionesSubrayado() {
+    if (!document.getElementById("mv-unified-hover-css")) {
       const style = document.createElement("style");
-      style.id = "mv-servicio-hover-css";
+      style.id = "mv-unified-hover-css";
       style.textContent = `
-        .mv-srv-item {
+        .mv-link-unificado {
           color: #57534e !important;
-          transition: color .18s ease, transform .18s ease !important;
+          text-decoration: none !important;
+          border-bottom: none !important;
+          background-image: none !important;
+          transition: color .2s ease, transform .2s ease !important;
+          cursor: pointer;
+        }
+        .mv-link-unificado::before,
+        .mv-link-unificado::after {
+          display: none !important;
+          content: none !important;
+          width: 0 !important;
+          opacity: 0 !important;
+        }
+        .mv-link-unificado:hover,
+        .mv-link-unificado:focus-visible {
+          color: #111111 !important;
+          text-decoration: none !important;
+          border-bottom: none !important;
+        }
+        .mv-link-vertical {
           display: inline-block;
         }
-        .mv-srv-item:hover, .mv-srv-item:focus-visible {
-          color: #111111 !important;
-          font-weight: 600 !important;
-          transform: translateX(3px);
+        .mv-link-vertical:hover,
+        .mv-link-vertical:focus-visible {
+          transform: translateX(4px) !important;
         }
       `;
       document.head.appendChild(style);
     }
 
-    document.querySelectorAll("a, button, li, span, p").forEach((el) => {
-      if (el.children.length > 0) return;
-      const t = (el.textContent || "").toLowerCase();
-      if (t.includes("guía de tallas") || t.includes("cuidado de plata") || t.includes("puntos de entrega")) {
-        el.classList.add("mv-srv-item");
+    const candidatos = document.querySelectorAll(
+      "footer a, footer button, footer li, nav a, nav button, [class*='footer'] a, [class*='footer'] button, [class*='cat'] a, [class*='cat'] button, [class*='link']"
+    );
+
+    candidatos.forEach((el) => {
+      if (el.closest("#mv-chat-panel, #mv-spot-drawer, #mv-servicio-modal")) return;
+      if (el.querySelector("img, svg")) return;
+      const txt = (el.textContent || "").trim();
+      if (!txt || txt.length > 45) return;
+
+      const enNavHorizontal = Boolean(el.closest("header nav"));
+      const enFooter = Boolean(el.closest("footer, [class*='footer']"));
+      const afterStyle = window.getComputedStyle(el, "::after");
+      const tieneSubrayado =
+        enFooter ||
+        enNavHorizontal ||
+        (afterStyle && afterStyle.content && afterStyle.content !== "none" && parseFloat(afterStyle.height) <= 4);
+
+      if (tieneSubrayado) {
+        el.classList.add("mv-link-unificado");
+        if (!enNavHorizontal) el.classList.add("mv-link-vertical");
       }
     });
   }
 
-  function ejecutarAjustes() {
-    ajustarEsquinaDerechaPC();
-    estilizarHoverServicioCliente();
+  function protegerYAcomodarGema() {
+    const todos = Array.from(document.querySelectorAll("div, button, aside, figure, a"));
+    let gemaEl = null;
+    let precioEl = null;
+
+    for (const el of todos) {
+      if (el.id === "mv-chat-launcher" || el.id === "mv-chat-panel") continue;
+      const txt = (el.textContent || "").trim().toUpperCase();
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 20) continue;
+
+      if (txt.includes("GEMA INTERACTIVA") && r.width <= 280 && r.height <= 280) {
+        if (!gemaEl || r.width * r.height < gemaEl.getBoundingClientRect().width * gemaEl.getBoundingClientRect().height) {
+          gemaEl = el;
+        }
+      } else if ((txt.includes("MXN") || txt.includes("COLLAR LUNA")) && r.width <= 380 && r.height <= 95 && r.right > window.innerWidth * 0.55) {
+        if (!precioEl || r.width * r.height < precioEl.getBoundingClientRect().width * precioEl.getBoundingClientRect().height) {
+          precioEl = el;
+        }
+      }
+    }
+
+    if (gemaEl && !gemaEl.dataset.mvDragGuard) {
+      gemaEl.dataset.mvDragGuard = "1";
+      const iniciarInteraccionGema = (ev) => {
+        ev.stopPropagation();
+        let bloqueado = false;
+        const bloquearSiguienteClick = (clickEv) => {
+          if (bloqueado) return;
+          bloqueado = true;
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          clickEv.stopImmediatePropagation();
+        };
+        window.addEventListener("click", bloquearSiguienteClick, { capture: true, once: true });
+        const limpiar = () => setTimeout(() => window.removeEventListener("click", bloquearSiguienteClick, { capture: true }), 350);
+        window.addEventListener("pointerup", limpiar, { once: true });
+        window.addEventListener("mouseup", limpiar, { once: true });
+      };
+      gemaEl.addEventListener("pointerdown", iniciarInteraccionGema, { capture: true });
+      gemaEl.addEventListener("mousedown", iniciarInteraccionGema, { capture: true });
+      gemaEl.addEventListener("click", (e) => e.stopPropagation(), { capture: true });
+    }
+
+    if (window.innerWidth >= 769) {
+      if (precioEl) {
+        precioEl.style.bottom = "22px";
+        precioEl.style.right = "28px";
+        precioEl.style.zIndex = "24";
+      }
+      if (gemaEl) {
+        const altoPrecio = precioEl ? Math.ceil(precioEl.getBoundingClientRect().height) : 44;
+        gemaEl.style.bottom = (altoPrecio + 38) + "px";
+        gemaEl.style.right = "28px";
+        gemaEl.style.zIndex = "25";
+      }
+    } else {
+      if (precioEl) { precioEl.style.bottom = ""; precioEl.style.right = ""; }
+      if (gemaEl) { gemaEl.style.bottom = ""; gemaEl.style.right = ""; }
+    }
+  }
+
+  function initUX() {
+    if (!esVitrina()) return;
+    unificarAnimacionesSubrayado();
+    protegerYAcomodarGema();
+
+    document.addEventListener("click", (ev) => {
+      const target = ev.target.closest("a, button, li, span, p");
+      if (!target || target.closest("#mv-servicio-modal, #mv-chat-panel, #mv-spot-drawer")) return;
+      const t = norm(target.textContent);
+      if (t.includes("guia de tallas")) { ev.preventDefault(); abrirModalServicio("tallas"); }
+      else if (t.includes("cuidado de plata")) { ev.preventDefault(); abrirModalServicio("cuidado"); }
+      else if (t.includes("puntos de entrega")) { ev.preventDefault(); abrirModalServicio("entregas"); }
+    });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(ejecutarAjustes, 550));
+    document.addEventListener("DOMContentLoaded", () => setTimeout(initUX, 450));
   } else {
-    setTimeout(ejecutarAjustes, 550);
+    setTimeout(initUX, 450);
   }
-  window.addEventListener("resize", ajustarEsquinaDerechaPC);
+  setTimeout(protegerYAcomodarGema, 1300);
+  window.addEventListener("resize", protegerYAcomodarGema);
 })();

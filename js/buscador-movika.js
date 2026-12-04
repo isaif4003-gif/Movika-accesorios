@@ -23,133 +23,184 @@
   }
 
   function formatoPrecio(n) {
-    return "$" + Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 0 }) + " MXN";
+    return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MXN";
+  }
+
+  function extraerDesdeDOM() {
+    const tarjetas = Array.from(document.querySelectorAll("[data-pieza-id], [data-id], .producto-card, .pieza-card, article, div")).filter((el) => {
+      if (el.closest("#mv-spot-drawer, #mv-chat-panel, header, footer")) return false;
+      const img = el.querySelector("img");
+      const txt = el.textContent || "";
+      const r = el.getBoundingClientRect();
+      return img && /\$\s*\d/.test(txt) && r.width >= 160 && r.width <= 420 && r.height >= 220 && r.height <= 620;
+    });
+
+    const vistos = new Set();
+    const lista = [];
+    tarjetas.forEach((card, idx) => {
+      const imgEl = card.querySelector("img");
+      const lineas = (card.innerText || "").split("\n").map((l) => l.trim()).filter(Boolean);
+      const precioLinea = lineas.find((l) => /^\$\s*[\d,.]+/.test(l)) || "$0";
+      const precioNum = Number(precioLinea.replace(/[^0-9.]/g, "")) || 0;
+      const nombre = lineas.find((l) => !/^(nuevo|plata ley|agregar|whatsapp|\$|detalle|ver )/i.test(l) && l.length >= 4) || "Pieza Movika";
+      const key = norm(nombre);
+      if (vistos.has(key)) return;
+      vistos.add(key);
+
+      const catGuess = /anillo/i.test(nombre) ? "Anillos"
+        : /collar/i.test(nombre) ? "Collares"
+        : /arete/i.test(nombre) ? "Aretes"
+        : /pulsera/i.test(nombre) ? "Pulseras"
+        : "Joyería";
+
+      lista.push({
+        id: card.dataset.piezaId || card.dataset.id || ("dom-" + idx),
+        nombre,
+        categoria: catGuess,
+        precio: precioNum,
+        material: "Plata Ley 925",
+        descripcion: lineas.join(" "),
+        imagen: imgEl ? imgEl.src : IMG_FALLBACK,
+        domRef: card
+      });
+    });
+    return lista;
   }
 
   async function cargarProductos() {
     if (Array.isArray(cacheProductos) && cacheProductos.length) return cacheProductos;
+    const delDom = extraerDesdeDOM();
+    let deApi = [];
     try {
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
         headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
       });
       if (resp.ok) {
         const rows = await resp.json();
-        if (Array.isArray(rows) && rows.length) {
-          cacheProductos = rows.map((r) => ({
+        if (Array.isArray(rows)) {
+          deApi = rows.map((r) => ({
             id: r.id,
             nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
             categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
             precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
             material: r.material_personalizable || r.materialPersonalizable || r.material || "Plata Ley 925",
             descripcion: r.descripcion || "",
-            stock: Number(r.stock ?? r.existencias ?? 1),
             imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
-          })).filter((p) => p.stock > 0);
-          return cacheProductos;
+          }));
         }
       }
     } catch (_) {}
-    return [];
+
+    const mapa = new Map();
+    [...delDom, ...deApi].forEach((item) => {
+      const k = norm(item.nombre);
+      if (!mapa.has(k)) mapa.set(k, item);
+      else if (!mapa.get(k).domRef && item.domRef) mapa.get(k).domRef = item.domRef;
+    });
+    cacheProductos = Array.from(mapa.values());
+    return cacheProductos;
   }
 
   function inyectarEstilosBuscador() {
-    if (document.getElementById("mv-spotlight-css")) return;
+    if (document.getElementById("mv-movika-search-css")) return;
     const style = document.createElement("style");
-    style.id = "mv-spotlight-css";
+    style.id = "mv-movika-search-css";
     style.textContent = `
-      .mv-spot-backdrop {
-        position: fixed; inset: 0; z-index: 130;
-        background: rgba(17, 17, 17, 0.42);
-        backdrop-filter: blur(4px);
-        display: none; align-items: flex-start; justify-content: center;
-        padding: 74px 16px 24px;
+      .mv-srch-overlay {
+        position: fixed; left: 0; right: 0; bottom: 0; top: 108px;
+        z-index: 115; background: rgba(17, 17, 17, 0.34);
+        display: none;
       }
-      .mv-spot-backdrop.abierto { display: flex; }
-      .mv-spot-box {
-        width: 100%; max-width: 1020px; max-height: calc(100vh - 96px);
-        background: #fdfcfb; border: 1px solid #e7e2d8; border-radius: 18px;
-        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.28);
-        display: flex; flex-direction: column; overflow: hidden;
+      .mv-srch-overlay.abierto { display: block; }
+      .mv-srch-drawer {
+        width: 100%; background: #ffffff;
+        border-top: 1px solid #e6e3de; border-bottom: 1px solid #e6e3de;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.14);
+        max-height: calc(100vh - 120px); overflow: hidden;
+        display: flex; flex-direction: column;
       }
-      .mv-spot-top {
-        background: #111111; color: #ffffff; padding: 12px 18px;
-        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      .mv-srch-grid {
+        max-width: 1320px; width: 100%; margin: 0 auto;
+        display: grid; grid-template-columns: 260px 1fr;
+        min-height: 310px; max-height: calc(100vh - 122px);
       }
-      .mv-spot-label { font-family: Georgia, serif; font-size: .86rem; letter-spacing: .12em; }
-      .mv-spot-count {
-        font-size: .74rem; background: rgba(255,255,255,.14);
-        padding: 3px 10px; border-radius: 999px; color: #e7e5e4;
+      .mv-srch-rail {
+        background: #faf9f6; border-right: 1px solid #ece9e2;
+        padding: 24px 22px; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 20px;
       }
-      .mv-spot-close {
-        background: none; border: 1px solid rgba(255,255,255,.28); color: #fff;
-        border-radius: 999px; padding: 4px 12px; font-size: .75rem; cursor: pointer;
+      .mv-srch-kicker {
+        font-size: .68rem; font-weight: 700; letter-spacing: .16em;
+        text-transform: uppercase; color: #78716c; margin: 0 0 10px;
       }
-      .mv-spot-close:hover { background: #fff; color: #111; }
-      .mv-spot-filters {
-        display: flex; gap: 8px; overflow-x: auto; padding: 10px 18px;
-        background: #ffffff; border-bottom: 1px solid #ede8df; scrollbar-width: none;
+      .mv-srch-list {
+        list-style: none; margin: 0; padding: 0;
+        display: flex; flex-direction: column; gap: 8px;
       }
-      .mv-spot-filters::-webkit-scrollbar { display: none; }
-      .mv-spot-pill {
-        white-space: nowrap; font-size: .76rem; font-weight: 600;
-        padding: 6px 13px; border-radius: 999px; border: 1px solid #d6d3d1;
-        background: #faf9f6; color: #292524; cursor: pointer; transition: all .15s;
+      .mv-srch-item {
+        background: none; border: none; padding: 2px 0; text-align: left;
+        font-size: .84rem; color: #57534e; cursor: pointer;
+        transition: color .2s ease, transform .2s ease;
       }
-      .mv-spot-pill.activo, .mv-spot-pill:hover {
-        background: #111111; color: #ffffff; border-color: #111111;
+      .mv-srch-item:hover, .mv-srch-item.activo {
+        color: #111111; font-weight: 600; transform: translateX(4px);
       }
-      .mv-spot-body {
-        display: grid; grid-template-columns: 1fr 270px;
-        overflow: hidden; flex: 1; min-height: 260px;
+      .mv-srch-main {
+        padding: 22px 28px; overflow-y: auto; background: #ffffff;
       }
-      .mv-spot-results {
-        padding: 16px 18px; overflow-y: auto;
-        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
-        align-content: start;
+      .mv-srch-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding-bottom: 14px; margin-bottom: 18px;
+        border-bottom: 1px solid #efede8;
       }
-      .mv-spot-card {
-        display: flex; gap: 12px; background: #ffffff;
-        border: 1px solid #e7e2d8; border-radius: 12px; padding: 10px;
-        transition: border-color .2s, transform .2s;
+      .mv-srch-status {
+        font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+        color: #57534e; font-weight: 600;
       }
-      .mv-spot-card:hover { border-color: #111111; transform: translateY(-2px); }
-      .mv-spot-card img {
-        width: 78px; height: 78px; object-fit: cover;
-        border-radius: 9px; flex-shrink: 0; background: #f5f5f4;
+      .mv-srch-close {
+        background: none; border: none; font-size: .72rem;
+        letter-spacing: .14em; text-transform: uppercase;
+        color: #111111; font-weight: 700; cursor: pointer; padding: 4px 0;
       }
-      .mv-spot-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
-      .mv-spot-cat { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: #0e7490; font-weight: 700; }
-      .mv-spot-name { font-size: .86rem; font-weight: 700; color: #111; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .mv-spot-price { font-size: .82rem; font-weight: 700; color: #1c1917; }
-      .mv-spot-cta {
-        margin-top: 6px; align-self: flex-start; font-size: .72rem; font-weight: 600;
-        padding: 4px 10px; border-radius: 6px; border: 1px solid #111;
-        background: #111; color: #fff; cursor: pointer;
+      .mv-srch-cards {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
       }
-      .mv-spot-side {
-        background: #f6f3ed; border-left: 1px solid #e7e2d8;
-        padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+      .mv-srch-card {
+        border: 1px solid #ece9e2; background: #ffffff;
+        display: flex; flex-direction: column; transition: border-color .2s ease;
       }
-      .mv-spot-side h4 { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: #57534e; margin: 0 0 8px; }
-      .mv-spot-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-      .mv-spot-tag {
-        font-size: .75rem; padding: 5px 10px; border-radius: 8px;
-        background: #ffffff; border: 1px solid #ded8cc; color: #1c1917; cursor: pointer;
+      .mv-srch-card:hover { border-color: #111111; }
+      .mv-srch-thumb {
+        width: 100%; aspect-ratio: 1 / 1; background: #f7f6f3; overflow: hidden;
       }
-      .mv-spot-tag:hover { background: #111; color: #fff; border-color: #111; }
-      .mv-spot-ai-box {
-        margin-top: auto; background: #ffffff; border: 1px solid #e7e2d8;
-        border-radius: 12px; padding: 12px;
+      .mv-srch-thumb img {
+        width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease;
       }
-      .mv-spot-ai-btn {
-        width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 8px;
-        border: none; background: #0e7490; color: #fff; font-size: .76rem; font-weight: 700; cursor: pointer;
+      .mv-srch-card:hover .mv-srch-thumb img { transform: scale(1.03); }
+      .mv-srch-info {
+        padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 5px; flex: 1;
       }
-      @media (max-width: 768px) {
-        .mv-spot-backdrop { padding: 62px 10px 14px; }
-        .mv-spot-body { grid-template-columns: 1fr; }
-        .mv-spot-results { grid-template-columns: 1fr; padding: 12px; }
-        .mv-spot-side { border-left: none; border-top: 1px solid #e7e2d8; }
+      .mv-srch-meta {
+        font-size: .65rem; letter-spacing: .14em; text-transform: uppercase; color: #78716c;
+      }
+      .mv-srch-title {
+        font-family: Georgia, serif; font-size: .92rem; color: #111111; margin: 0;
+      }
+      .mv-srch-price {
+        font-size: .84rem; font-weight: 600; color: #111111; margin-top: 2px;
+      }
+      .mv-srch-btn {
+        margin-top: 10px; width: 100%; padding: 9px 10px;
+        background: #111111; color: #ffffff; border: 1px solid #111111;
+        font-size: .7rem; font-weight: 700; letter-spacing: .14em;
+        text-transform: uppercase; cursor: pointer; transition: background .2s ease;
+      }
+      .mv-srch-btn:hover { background: #292524; }
+      @media (max-width: 900px) {
+        .mv-srch-grid { grid-template-columns: 1fr; }
+        .mv-srch-rail { display: none; }
+        .mv-srch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .mv-srch-main { padding: 16px; }
       }
     `;
     document.head.appendChild(style);
@@ -160,174 +211,200 @@
     const input = Array.from(document.querySelectorAll("input")).find((el) => {
       if (el.id === "mv-chat-input" || el.type === "hidden" || el.type === "password") return false;
       const meta = norm(`${el.type} ${el.id} ${el.name} ${el.className} ${el.placeholder}`);
-      return el.type === "search" || /busc|search|joya|collar|anillo/.test(meta);
+      return el.type === "search" || /busc|search|anillos|collares|plata/.test(meta);
     });
     if (!input) return;
 
     inyectarEstilosBuscador();
     cargarProductos();
 
-    let categoriaActiva = "todas";
-    const backdrop = document.createElement("div");
-    backdrop.id = "mv-spot-backdrop";
-    backdrop.className = "mv-spot-backdrop";
-    backdrop.innerHTML = `
-      <div class="mv-spot-box" role="dialog" aria-label="Buscador Movika">
-        <div class="mv-spot-top">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span class="mv-spot-label">EXPLORADOR MOVIKA</span>
-            <span class="mv-spot-count" id="mv-spot-count">Plata Ley 925</span>
-          </div>
-          <button type="button" class="mv-spot-close" id="mv-spot-close">Cerrar · ESC</button>
-        </div>
-        <div class="mv-spot-filters" id="mv-spot-filters">
-          <button type="button" class="mv-spot-pill activo" data-cat="todas">Todas las piezas</button>
-          <button type="button" class="mv-spot-pill" data-cat="anillo">Anillos</button>
-          <button type="button" class="mv-spot-pill" data-cat="collar">Collares</button>
-          <button type="button" class="mv-spot-pill" data-cat="arete">Aretes</button>
-          <button type="button" class="mv-spot-pill" data-cat="pulsera">Pulseras</button>
-          <button type="button" class="mv-spot-pill" data-cat="menor500">Menos de $500</button>
-        </div>
-        <div class="mv-spot-body">
-          <div class="mv-spot-results" id="mv-spot-results"></div>
-          <aside class="mv-spot-side">
+    let filtroCategoria = "todas";
+
+    const overlay = document.createElement("div");
+    overlay.id = "mv-spot-drawer";
+    overlay.className = "mv-srch-overlay";
+    overlay.innerHTML = `
+      <div class="mv-srch-drawer" role="region" aria-label="Resultados de búsqueda Movika">
+        <div class="mv-srch-grid">
+          <aside class="mv-srch-rail">
             <div>
-              <h4>Búsquedas sugeridas</h4>
-              <div class="mv-spot-tags" id="mv-spot-tags">
-                <button type="button" class="mv-spot-tag" data-q="Collar">Collares en Plata 925</button>
-                <button type="button" class="mv-spot-tag" data-q="Anillo">Anillos artesanales</button>
-                <button type="button" class="mv-spot-tag" data-q="Luna">Colección Luna</button>
-                <button type="button" class="mv-spot-tag" data-q="Corazón">Detalles de corazón</button>
-              </div>
+              <h4 class="mv-srch-kicker">Colecciones y Búsquedas</h4>
+              <ul class="mv-srch-list" id="mv-srch-sug">
+                <li><button type="button" class="mv-srch-item" data-q="Plata 925">Plata Ley 925</button></li>
+                <li><button type="button" class="mv-srch-item" data-q="Luna">Colección Luna</button></li>
+                <li><button type="button" class="mv-srch-item" data-q="Estrella">Destellos y Estrellas</button></li>
+                <li><button type="button" class="mv-srch-item" data-q="Solitario">Anillo Solitario</button></li>
+              </ul>
             </div>
-            <div class="mv-spot-ai-box">
-              <div style="font-size:.8rem;font-weight:700;color:#111;">¿Buscas un regalo especial?</div>
-              <div style="font-size:.74rem;color:#57534e;margin-top:3px;">Nuestro asesor IA te recomienda piezas según tu presupuesto.</div>
-              <button type="button" class="mv-spot-ai-btn" id="mv-spot-ai-btn">Consultar al Asesor Movika</button>
+            <div>
+              <h4 class="mv-srch-kicker">Categorías</h4>
+              <ul class="mv-srch-list" id="mv-srch-cats">
+                <li><button type="button" class="mv-srch-item activo" data-cat="todas">Todas las piezas</button></li>
+                <li><button type="button" class="mv-srch-item" data-cat="anillo">Anillos</button></li>
+                <li><button type="button" class="mv-srch-item" data-cat="collar">Collares</button></li>
+                <li><button type="button" class="mv-srch-item" data-cat="arete">Aretes</button></li>
+                <li><button type="button" class="mv-srch-item" data-cat="pulsera">Pulseras</button></li>
+              </ul>
+            </div>
+            <div style="margin-top:auto;padding-top:14px;border-top:1px solid #e6e3de;">
+              <h4 class="mv-srch-kicker">Asesoría Personal</h4>
+              <button type="button" class="mv-srch-item" id="mv-srch-ai-link" style="color:#111111;font-weight:600;">
+                Preguntar al Asesor Movika →
+              </button>
             </div>
           </aside>
+          <div class="mv-srch-main">
+            <div class="mv-srch-bar">
+              <span class="mv-srch-status" id="mv-srch-status">Catálogo Movika · Plata Ley 925</span>
+              <button type="button" class="mv-srch-close" id="mv-srch-close">Cerrar ✕</button>
+            </div>
+            <div class="mv-srch-cards" id="mv-srch-cards"></div>
+          </div>
         </div>
       </div>
     `;
-    document.body.appendChild(backdrop);
+    document.body.appendChild(overlay);
 
-    const resultsEl = backdrop.querySelector("#mv-spot-results");
-    const countEl = backdrop.querySelector("#mv-spot-count");
+    const cardsEl = overlay.querySelector("#mv-srch-cards");
+    const statusEl = overlay.querySelector("#mv-srch-status");
 
-    async function renderResultados() {
+    function posicionarDebajoHeader() {
+      const header = input.closest("header") || document.querySelector("header");
+      const topPx = header ? Math.max(64, Math.round(header.getBoundingClientRect().bottom)) : 108;
+      overlay.style.top = topPx + "px";
+    }
+
+    async function actualizarResultados() {
+      posicionarDebajoHeader();
       const lista = await cargarProductos();
       const q = norm(input.value);
       const tokens = q.split(/\s+/).filter(Boolean).map((w) => w.replace(/(es|s)$/, ""));
 
       const filtrados = lista.filter((p) => {
-        const texto = norm(`${p.nombre} ${p.categoria} ${p.material} ${p.descripcion}`);
-        const okTexto = !tokens.length || tokens.every((t) => texto.includes(t));
+        const blob = norm(`${p.nombre} ${p.categoria} ${p.material} ${p.descripcion}`);
+        const okTexto = !tokens.length || tokens.every((t) => blob.includes(t));
         if (!okTexto) return false;
-        if (categoriaActiva === "todas") return true;
-        if (categoriaActiva === "menor500") return p.precio > 0 && p.precio < 500;
-        return norm(p.categoria + " " + p.nombre).includes(categoriaActiva);
+        if (filtroCategoria === "todas") return true;
+        return norm(`${p.categoria} ${p.nombre}`).includes(filtroCategoria);
       });
 
-      countEl.textContent = `${filtrados.length} ${filtrados.length === 1 ? "pieza disponible" : "piezas disponibles"}`;
+      const etiqueta = input.value.trim() ? `Resultados para "${input.value.trim()}"` : "Piezas seleccionadas";
+      statusEl.textContent = `${etiqueta} (${filtrados.length})`;
 
       if (!filtrados.length) {
-        resultsEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:34px 16px;color:#57534e;font-size:.88rem;">
-          No encontramos coincidencias exactas para <strong>"${esc(input.value)}"</strong>. Prueba con otra palabra o consulta al Asesor Movika a la derecha.
+        cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:36px 12px;text-align:center;color:#57534e;font-size:.88rem;">
+          No encontramos piezas que coincidan con <strong>"${esc(input.value.trim())}"</strong>. Prueba con "anillo", "collar" o "plata".
         </div>`;
         return;
       }
 
-      resultsEl.innerHTML = filtrados.map((p) => `
-        <article class="mv-spot-card">
-          <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
-          <div class="mv-spot-meta">
-            <div>
-              <div class="mv-spot-cat">${esc(p.categoria)} · ${esc(p.material)}</div>
-              <div class="mv-spot-name">${esc(p.nombre)}</div>
-              <div class="mv-spot-price">${esc(formatoPrecio(p.precio))}</div>
-            </div>
-            <button type="button" class="mv-spot-cta" data-abrir-id="${esc(p.id)}">Ver pieza</button>
+      cardsEl.innerHTML = filtrados.map((p, idx) => `
+        <article class="mv-srch-card">
+          <div class="mv-srch-thumb">
+            <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
+          </div>
+          <div class="mv-srch-info">
+            <span class="mv-srch-meta">${esc(p.material)} · ${esc(p.categoria)}</span>
+            <h5 class="mv-srch-title">${esc(p.nombre)}</h5>
+            <div class="mv-srch-price">${esc(formatoPrecio(p.precio))}</div>
+            <button type="button" class="mv-srch-btn" data-idx="${idx}" data-pieza-id="${esc(p.id)}">Ver pieza</button>
           </div>
         </article>
       `).join("");
+
+      cardsEl._items = filtrados;
     }
 
-    function abrirPanel() {
-      backdrop.classList.add("abierto");
-      renderResultados();
+    function abrirDrawer() {
+      overlay.classList.add("abierto");
+      actualizarResultados();
     }
 
-    function cerrarPanel() {
-      backdrop.classList.remove("abierto");
+    function cerrarDrawer() {
+      overlay.classList.remove("abierto");
     }
 
-    input.addEventListener("focus", (e) => {
-      e.stopImmediatePropagation();
-      abrirPanel();
-    }, true);
-
-    input.addEventListener("input", (e) => {
-      e.stopImmediatePropagation();
-      abrirPanel();
-    }, true);
+    // No abrir ni robar foco al hacer clic; abrir en cuanto el usuario empieza a escribir
+    input.addEventListener("input", () => {
+      if (input.value.trim().length > 0) {
+        abrirDrawer();
+      } else {
+        cerrarDrawer();
+      }
+    });
 
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") cerrarPanel();
-      if (e.key === "Enter") { e.preventDefault(); e.stopImmediatePropagation(); abrirPanel(); }
-    }, true);
+      if (e.key === "Escape") {
+        cerrarDrawer();
+        input.blur();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        abrirDrawer();
+      }
+    });
 
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop || e.target.id === "mv-spot-close") cerrarPanel();
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay || e.target.id === "mv-srch-close") cerrarDrawer();
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && backdrop.classList.contains("abierto")) cerrarPanel();
+      if (e.key === "Escape" && overlay.classList.contains("abierto")) cerrarDrawer();
     });
 
-    backdrop.querySelector("#mv-spot-filters").addEventListener("click", (e) => {
-      const pill = e.target.closest(".mv-spot-pill");
-      if (!pill) return;
-      backdrop.querySelectorAll(".mv-spot-pill").forEach((b) => b.classList.remove("activo"));
-      pill.classList.add("activo");
-      categoriaActiva = pill.dataset.cat || "todas";
-      renderResultados();
-    });
-
-    backdrop.querySelector("#mv-spot-tags").addEventListener("click", (e) => {
-      const tag = e.target.closest(".mv-spot-tag");
-      if (!tag) return;
-      input.value = tag.dataset.q || "";
-      categoriaActiva = "todas";
-      backdrop.querySelectorAll(".mv-spot-pill").forEach((b, i) => b.classList.toggle("activo", i === 0));
-      renderResultados();
-    });
-
-    resultsEl.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-abrir-id]");
+    overlay.querySelector("#mv-srch-sug").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-q]");
       if (!btn) return;
-      const id = btn.dataset.abrirId;
-      cerrarPanel();
-      const card = document.querySelector(`[data-pieza-id="${id}"], [data-id="${id}"]`);
+      input.value = btn.dataset.q || "";
+      filtroCategoria = "todas";
+      overlay.querySelectorAll("#mv-srch-cats .mv-srch-item").forEach((el, i) => el.classList.toggle("activo", i === 0));
+      abrirDrawer();
+      input.focus();
+    });
+
+    overlay.querySelector("#mv-srch-cats").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      overlay.querySelectorAll("#mv-srch-cats .mv-srch-item").forEach((el) => el.classList.remove("activo"));
+      btn.classList.add("activo");
+      filtroCategoria = btn.dataset.cat || "todas";
+      actualizarResultados();
+    });
+
+    cardsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".mv-srch-btn");
+      if (!btn) return;
+      const item = (cardsEl._items || [])[Number(btn.dataset.idx)];
+      cerrarDrawer();
+      if (item && item.domRef) {
+        const trigger = item.domRef.querySelector("button, a, img") || item.domRef;
+        trigger.click();
+        return;
+      }
+      const card = document.querySelector(`[data-pieza-id="${btn.dataset.piezaId}"], [data-id="${btn.dataset.piezaId}"]`);
       if (card) card.click();
     });
 
-    backdrop.querySelector("#mv-spot-ai-btn").addEventListener("click", () => {
-      const consulta = input.value.trim();
-      cerrarPanel();
+    overlay.querySelector("#mv-srch-ai-link").addEventListener("click", () => {
+      const q = input.value.trim();
+      cerrarDrawer();
       const launcher = document.getElementById("mv-chat-launcher");
       const panel = document.getElementById("mv-chat-panel");
       if (launcher && panel && !panel.classList.contains("abierto")) launcher.click();
       const chatInput = document.getElementById("mv-chat-input");
-      if (chatInput && consulta) {
-        chatInput.value = `Busco: ${consulta}`;
+      if (chatInput && q) {
+        chatInput.value = `Busco: ${q}`;
         chatInput.focus();
       }
+    });
+
+    window.addEventListener("resize", () => {
+      if (overlay.classList.contains("abierto")) posicionarDebajoHeader();
     });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(iniciarBuscadorMovika, 300));
+    document.addEventListener("DOMContentLoaded", () => setTimeout(iniciarBuscadorMovika, 350));
   } else {
-    setTimeout(iniciarBuscadorMovika, 300);
+    setTimeout(iniciarBuscadorMovika, 350);
   }
 })();
