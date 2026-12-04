@@ -69,61 +69,113 @@
     overlay.style.display = "flex";
   }
 
-  function unificarAnimacionesSubrayado() {
+  function unificarAnimacionesFooterYMenuMovil() {
     if (!document.getElementById("mv-unified-hover-css")) {
       const style = document.createElement("style");
       style.id = "mv-unified-hover-css";
       style.textContent = `
-        .mv-link-unificado {
+        /* Unificar solo enlaces del footer sin tocar el menu de navegacion */
+        .mv-footer-link {
           color: #57534e !important;
           text-decoration: none !important;
           border-bottom: none !important;
           background-image: none !important;
-          transition: color .2s ease, transform .2s ease !important;
+          display: inline-block;
+          transition: color .22s ease, transform .22s ease !important;
           cursor: pointer;
         }
-        .mv-link-unificado::before,
-        .mv-link-unificado::after {
+        .mv-footer-link::before,
+        .mv-footer-link::after {
           display: none !important;
           content: none !important;
-          width: 0 !important;
-          opacity: 0 !important;
         }
-        .mv-link-unificado:hover,
-        .mv-link-unificado:focus-visible {
+        .mv-footer-link:hover,
+        .mv-footer-link:focus-visible,
+        .mv-footer-link:active {
           color: #111111 !important;
-          text-decoration: none !important;
-          border-bottom: none !important;
+          transform: translateX(4px) !important;
         }
-        .mv-link-vertical { display: inline-block; }
-        .mv-link-vertical:hover,
-        .mv-link-vertical:focus-visible { transform: translateX(4px) !important; }
+
+        /* Restaurar animaciones fluidas y tactiles en el menu de navegacion y movil */
+        header nav a,
+        header nav button,
+        .pd-cat-bar a,
+        .pd-cat-bar button,
+        .pd-cat-link,
+        [class*="mobile-menu"] a,
+        [class*="mobile-menu"] button,
+        [class*="drawer"] nav a,
+        [class*="drawer"] nav button {
+          position: relative;
+          transition: color .25s ease, transform .22s cubic-bezier(.22, 1, .36, 1), opacity .2s ease, background-color .22s ease !important;
+        }
+
+        header nav a::after,
+        header nav button::after,
+        .pd-cat-bar .pd-cat-link::after {
+          content: "";
+          position: absolute;
+          left: 0;
+          bottom: -2px;
+          width: 100%;
+          height: 1.5px;
+          background-color: #111111;
+          transform: scaleX(0);
+          transform-origin: right center;
+          transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+        }
+
+        header nav a:hover::after,
+        header nav button:hover::after,
+        header nav a:focus-visible::after,
+        header nav button:focus-visible::after,
+        header nav a:active::after,
+        header nav button:active::after,
+        .pd-cat-bar .pd-cat-link:hover::after,
+        .pd-cat-bar .pd-cat-link:active::after,
+        .pd-cat-bar .pd-cat-link.activa::after {
+          transform: scaleX(1);
+          transform-origin: left center;
+        }
+
+        @media (max-width: 768px) {
+          header nav a:active,
+          header nav button:active,
+          .pd-cat-bar button:active,
+          .pd-cat-link:active,
+          [class*="mobile-menu"] a:active,
+          [class*="mobile-menu"] button:active {
+            transform: scale(0.96) translateY(1px) !important;
+            opacity: 0.78 !important;
+          }
+
+          @keyframes mvMenuItemFadeSlide {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+
+          .pd-cat-bar .pd-cat-link,
+          header nav a,
+          header nav button {
+            animation: mvMenuItemFadeSlide .38s cubic-bezier(.22, 1, .36, 1) both;
+          }
+          .pd-cat-bar .pd-cat-link:nth-child(2) { animation-delay: .04s; }
+          .pd-cat-bar .pd-cat-link:nth-child(3) { animation-delay: .08s; }
+          .pd-cat-bar .pd-cat-link:nth-child(4) { animation-delay: .12s; }
+          .pd-cat-bar .pd-cat-link:nth-child(5) { animation-delay: .16s; }
+          .pd-cat-bar .pd-cat-link:nth-child(6) { animation-delay: .20s; }
+          .pd-cat-bar .pd-cat-link:nth-child(7) { animation-delay: .24s; }
+        }
       `;
       document.head.appendChild(style);
     }
 
-    const candidatos = document.querySelectorAll(
-      "footer a, footer button, footer li, nav a, nav button, [class*='footer'] a, [class*='footer'] button, [class*='cat'] a, [class*='cat'] button, [class*='link']"
-    );
-
-    candidatos.forEach((el) => {
+    document.querySelectorAll("footer a, footer button, footer li, [class*='footer'] a, [class*='footer'] button").forEach((el) => {
       if (el.closest("#mv-chat-panel, #mv-spot-drawer, #mv-servicio-modal")) return;
       if (el.querySelector("img, svg")) return;
       const txt = (el.textContent || "").trim();
       if (!txt || txt.length > 45) return;
-
-      const enNavHorizontal = Boolean(el.closest("header nav"));
-      const enFooter = Boolean(el.closest("footer, [class*='footer']"));
-      const afterStyle = window.getComputedStyle(el, "::after");
-      const tieneSubrayado =
-        enFooter ||
-        enNavHorizontal ||
-        (afterStyle && afterStyle.content && afterStyle.content !== "none" && parseFloat(afterStyle.height) <= 4);
-
-      if (tieneSubrayado) {
-        el.classList.add("mv-link-unificado");
-        if (!enNavHorizontal) el.classList.add("mv-link-vertical");
-      }
+      el.classList.add("mv-footer-link");
     });
   }
 
@@ -159,9 +211,7 @@
         let arrastro = false;
 
         const onMove = (mEv) => {
-          if (Math.hypot(mEv.clientX - startX, mEv.clientY - startY) > 4) {
-            arrastro = true;
-          }
+          if (Math.hypot(mEv.clientX - startX, mEv.clientY - startY) > 4) arrastro = true;
         };
 
         const onUp = (uEv) => {
@@ -204,31 +254,6 @@
     }
   }
 
-  function initUX() {
-    if (!esVitrina()) return;
-    unificarAnimacionesSubrayado();
-    protegerYAcomodarGema();
-
-    document.addEventListener("click", (ev) => {
-      const target = ev.target.closest("a, button, li, span, p");
-      if (!target || target.closest("#mv-servicio-modal, #mv-chat-panel, #mv-spot-drawer")) return;
-      const t = norm(target.textContent);
-      if (t.includes("guia de tallas")) { ev.preventDefault(); abrirModalServicio("tallas"); }
-      else if (t.includes("cuidado de plata")) { ev.preventDefault(); abrirModalServicio("cuidado"); }
-      else if (t.includes("puntos de entrega")) { ev.preventDefault(); abrirModalServicio("entregas"); }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(initUX, 450));
-  } else {
-    setTimeout(initUX, 450);
-  }
-  setTimeout(protegerYAcomodarGema, 1300);
-  window.addEventListener("resize", protegerYAcomodarGema);
-})();
-
-(function () {
   function espaciarFilasCarrito() {
     if (!document.getElementById("mv-carrito-gap-css")) {
       const style = document.createElement("style");
@@ -257,7 +282,31 @@
     });
   }
 
-  const obsCarrito = new MutationObserver(espaciarFilasCarrito);
+  function initUX() {
+    if (!esVitrina()) return;
+    unificarAnimacionesFooterYMenuMovil();
+    protegerYAcomodarGema();
+    espaciarFilasCarrito();
+
+    document.addEventListener("click", (ev) => {
+      const target = ev.target.closest("a, button, li, span, p");
+      if (!target || target.closest("#mv-servicio-modal, #mv-chat-panel, #mv-spot-drawer")) return;
+      const t = norm(target.textContent);
+      if (t.includes("guia de tallas")) { ev.preventDefault(); abrirModalServicio("tallas"); }
+      else if (t.includes("cuidado de plata")) { ev.preventDefault(); abrirModalServicio("cuidado"); }
+      else if (t.includes("puntos de entrega")) { ev.preventDefault(); abrirModalServicio("entregas"); }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(initUX, 350));
+  } else {
+    setTimeout(initUX, 350);
+  }
+  const obsCarrito = new MutationObserver(() => {
+    if (esVitrina()) espaciarFilasCarrito();
+  });
   obsCarrito.observe(document.body, { childList: true, subtree: true });
-  setTimeout(espaciarFilasCarrito, 400);
+  setTimeout(protegerYAcomodarGema, 1300);
+  window.addEventListener("resize", protegerYAcomodarGema);
 })();

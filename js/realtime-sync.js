@@ -43,6 +43,7 @@
 
     const btnClientes = document.getElementById("mv-adm-refresh-clientes");
     if (btnClientes) btnClientes.click();
+    if (typeof window.__mvActualizarBarraGlobalAdmin === "function") window.__mvActualizarBarraGlobalAdmin();
 
     if (!btnInicio && !btnClientes && window.clienteSupabase) {
       window.clienteSupabase

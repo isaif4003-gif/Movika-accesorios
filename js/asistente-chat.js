@@ -254,3 +254,90 @@
     setTimeout(init, 350);
   }
 })();
+
+(function () {
+  if (window.__mvChatFallbackInstalled) return;
+  window.__mvChatFallbackInstalled = true;
+
+  const origFetch = window.fetch.bind(window);
+
+  function formatoMXN(n) {
+    return "$" + Number(n || 0).toLocaleString("es-MX", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }) + " MXN";
+  }
+
+  async function respuestaDesdeCatalogoVivo(bodyRaw) {
+    let pregunta = "";
+    try {
+      const parsed = JSON.parse(bodyRaw || "{}");
+      pregunta = String(
+        parsed.message || parsed.mensaje || parsed.prompt ||
+        (Array.isArray(parsed.messages) ? (parsed.messages[parsed.messages.length - 1]?.content || "") : "")
+      ).toLowerCase();
+    } catch (_) {}
+
+    const sb = window.clienteSupabase;
+    if (!sb) return null;
+
+    const { data: rows, error } = await sb.from("productos").select("*");
+    if (error || !Array.isArray(rows) || !rows.length) return null;
+
+    const piezas = rows
+      .filter((r) => Number(r.stock ?? r.existencias ?? 1) > 0)
+      .map((r) => ({
+        nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
+        tipo: (r.tipo_accesorio || r.tipoAccesorio || r.categoria || "").toLowerCase(),
+        precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
+        material: r.material_personalizable || r.materialPersonalizable || "Plata Ley 925"
+      }));
+
+    let filtradas = piezas;
+    if (/anillo/.test(pregunta)) filtradas = piezas.filter((p) => /anillo/.test(p.tipo) || /anillo/.test(p.nombre.toLowerCase()));
+    else if (/collar/.test(pregunta)) filtradas = piezas.filter((p) => /collar/.test(p.tipo) || /collar/.test(p.nombre.toLowerCase()));
+    else if (/arete/.test(pregunta)) filtradas = piezas.filter((p) => /arete/.test(p.tipo) || /arete/.test(p.nombre.toLowerCase()));
+    else if (/pulsera/.test(pregunta)) filtradas = piezas.filter((p) => /pulsera/.test(p.tipo) || /pulsera/.test(p.nombre.toLowerCase()));
+    else if (/500|regalo|barat|econom/.test(pregunta)) filtradas = piezas.filter((p) => p.precio > 0 && p.precio <= 500);
+
+    const listaFinal = filtradas.length ? filtradas.slice(0, 5) : piezas.slice(0, 4);
+    const lineas = listaFinal.map((p) => `• ${p.nombre} — ${formatoMXN(p.precio)} (${p.material})`);
+
+    return (
+      `Estas son las piezas disponibles en este momento en nuestro catálogo:\n\n` +
+      lineas.join("\n") +
+      `\n\nSi te interesa alguna, puedes abrir su ficha en la vitrina o escribirnos directo por WhatsApp para apartarla.`
+    );
+  }
+
+  window.fetch = async function (input, init) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (!url.includes("/api/chat")) {
+      return origFetch(input, init);
+    }
+
+    try {
+      let res = await origFetch(input, init);
+      if (!res.ok) {
+        await new Promise((r) => setTimeout(r, 850));
+        res = await origFetch(input, init);
+      }
+      if (res.ok) return res;
+    } catch (_) {}
+
+    const textoRespaldo = await respuestaDesdeCatalogoVivo(init && init.body);
+    if (textoRespaldo) {
+      return new Response(
+        JSON.stringify({
+          reply: textoRespaldo,
+          respuesta: textoRespaldo,
+          text: textoRespaldo,
+          message: textoRespaldo
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    return origFetch(input, init);
+  };
+})();

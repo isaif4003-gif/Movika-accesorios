@@ -195,6 +195,22 @@
         padding: 8px 11px; border-radius: 6px; background: #ffffff; color: #b91c1c;
         border: 1px solid #fca5a5; font-size: .74rem; font-weight: 600; cursor: pointer;
       }
+      
+      .mv-global-strip {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; flex-wrap: wrap;
+        background: #fffbeb; border: 1px solid #f59e0b; border-left: 4px solid #d97706;
+        border-radius: 10px; padding: 9px 14px; margin-bottom: 14px;
+        box-shadow: 0 4px 14px rgba(217, 119, 6, 0.08);
+      }
+      .mv-global-strip-left {
+        display: flex; align-items: center; gap: 9px; font-size: .81rem; color: #78350f;
+      }
+      .mv-global-strip-btn {
+        padding: 5px 11px; border-radius: 7px; background: #111111; color: #ffffff;
+        border: 1px solid #111111; font-size: .73rem; font-weight: 600; cursor: pointer;
+      }
+
       .mv-nav-pill {
         margin-left: auto; background: #d97706; color: #ffffff;
         font-size: .66rem; font-weight: 700; padding: 1px 7px; border-radius: 999px;
@@ -607,6 +623,65 @@
     }
   }
 
+
+  async function actualizarBarraGlobalOtrasVistas() {
+    if (!window.clienteSupabase) return;
+    const enInicioOClientes = Boolean(
+      document.getElementById("cli-nombre") ||
+      (document.body && (document.body.textContent || "").includes("Alta joyería con precisión artesanal"))
+    );
+    const barExistente = document.getElementById("mv-global-preclientes-bar");
+    if (enInicioOClientes) {
+      if (barExistente) barExistente.remove();
+      return;
+    }
+
+    try {
+      const lista = await consultarSolicitudesPendientes();
+      if (!lista) return;
+      actualizarBadgeSidebar(lista.length);
+
+      if (lista.length === 0) {
+        if (barExistente) barExistente.remove();
+        return;
+      }
+
+      inyectarEstilosPreperfil();
+      const mainArea = document.querySelector("main") ||
+        document.querySelector(".contenido") ||
+        document.getElementById("app") ||
+        document.body;
+
+      let bar = document.getElementById("mv-global-preclientes-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "mv-global-preclientes-bar";
+        bar.className = "mv-global-strip";
+        mainArea.prepend(bar);
+      }
+
+      const nombres = lista.slice(0, 3).map((s) => s.nombre).join(", ") + (lista.length > 3 ? "..." : "");
+      bar.innerHTML = `
+        <div class="mv-global-strip-left">
+          <span class="mv-home-alert-dot"></span>
+          <span>
+            <strong>${lista.length} ${lista.length === 1 ? "pre-cliente por confirmar" : "pre-clientes por confirmar"}</strong>
+            (${esc(nombres)})
+          </span>
+        </div>
+        <button type="button" class="mv-global-strip-btn" id="mv-global-go-clientes">Revisar pre-clientes →</button>
+      `;
+
+      bar.querySelector("#mv-global-go-clientes").addEventListener("click", () => {
+        const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
+          (el) => /\bclientes\b/i.test(el.textContent || "")
+        );
+        if (navClientes) navClientes.click();
+      });
+    } catch (_) {}
+  }
+  window.__mvActualizarBarraGlobalAdmin = actualizarBarraGlobalOtrasVistas;
+
   function iniciarBandejaAdmin() {
     let ultimoModoDetectado = "";
     let reintentosSupabase = 0;
@@ -646,8 +721,8 @@
         return;
       }
 
-      // Si el usuario navegó a un cliente específico, pedido o catálogo, resetear marca para consultar al volver a Inicio
       ultimoModoDetectado = "otra";
+      actualizarBarraGlobalOtrasVistas();
     };
 
     const obs = new MutationObserver(() => {
@@ -668,6 +743,6 @@
     });
   } else {
     if (esVitrina()) iniciarInterceptorVitrina();
-    else iniciarBandejaAdmin();
+    else { iniciarBandejaAdmin(); setTimeout(actualizarBarraGlobalOtrasVistas, 350); }
   }
 })();
