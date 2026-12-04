@@ -1,5 +1,5 @@
 /**
- * app.js — Pantallas de la interfaz (Clientes, Catálogo, Nuevo Pedido, Pedidos, Métricas y Vitrina Full-Bleed Pandora Style)
+ * app.js — Pantallas de la interfaz (Clientes, Catálogo con Fotos, Nuevo Pedido, Pedidos, Métricas y Vitrina Full-Bleed Pandora Style)
  */
 (function () {
   "use strict";
@@ -1544,7 +1544,7 @@
   }
 
   // ==================================================================
-  // PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2)
+  // PANTALLA: CATÁLOGO DE ACCESORIOS (Tarea 5 · RF2 + Subida de Fotos)
   // ==================================================================
 
   const ETIQUETA_FILTRO = { Anillo: "Anillos", Aretes: "Aretes", Collar: "Collares", Pulsera: "Pulseras" };
@@ -1557,6 +1557,9 @@
     let filtroActual = "";
     let terminoBusqueda = "";
     let editandoId = null;
+    let imagenUrlActual = "";
+    let quitarFotoActual = false;
+    let urlPreviewTemporal = "";
 
     contenedor.innerHTML = `
     <section class="panel" aria-labelledby="cat-titulo">
@@ -1594,6 +1597,19 @@
     placeholder="Ej. Plata 925" class="campo">
     </div>
 
+    <div class="grupo">
+    <label for="cat-foto" class="etiqueta">Fotografía de la pieza (JPG, PNG o WebP)</label>
+    <input id="cat-foto" name="foto" type="file" accept="image/*" class="campo">
+    <div id="cat-foto-preview-wrap" hidden style="display:none;margin-top:10px;align-items:center;gap:12px;">
+      <img id="cat-foto-preview" src="" alt="Vista previa de la pieza"
+           style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #d4d1cc;">
+      <div style="font-size:0.84rem;color:#57534e;">
+        <div id="cat-foto-nombre">Fotografía seleccionada</div>
+        <button type="button" id="cat-quitar-foto" class="boton boton-chico" style="margin-top:6px;">Quitar foto</button>
+      </div>
+    </div>
+    </div>
+
     <p id="cat-error" role="alert" hidden class="mensaje mensaje-error"></p>
     <p id="cat-exito" role="status" hidden class="mensaje mensaje-exito"></p>
 
@@ -1618,16 +1634,67 @@
     </section>`;
 
     const form = contenedor.querySelector("#cat-form");
+    const inputFoto = form.querySelector("#cat-foto");
+    const previewWrap = form.querySelector("#cat-foto-preview-wrap");
+    const previewImg = form.querySelector("#cat-foto-preview");
+    const previewNombre = form.querySelector("#cat-foto-nombre");
+    const btnGuardar = form.querySelector("#cat-btn-guardar");
     const mostrarMensaje = crearMensajero(
       contenedor.querySelector("#cat-error"),
       contenedor.querySelector("#cat-exito")
     );
 
+    function limpiarUrlTemporal() {
+      if (urlPreviewTemporal) {
+        URL.revokeObjectURL(urlPreviewTemporal);
+        urlPreviewTemporal = "";
+      }
+    }
+
+    function actualizarVistaPreviaFoto(src, etiqueta) {
+      if (src) {
+        previewImg.src = src;
+        previewNombre.textContent = etiqueta || "Fotografía lista";
+        previewWrap.hidden = false;
+        previewWrap.style.display = "flex";
+      } else {
+        previewImg.src = "";
+        previewWrap.hidden = true;
+        previewWrap.style.display = "none";
+      }
+    }
+
+    inputFoto.addEventListener("change", function () {
+      limpiarUrlTemporal();
+      const archivo = inputFoto.files && inputFoto.files[0];
+      if (archivo) {
+        quitarFotoActual = false;
+        urlPreviewTemporal = URL.createObjectURL(archivo);
+        actualizarVistaPreviaFoto(urlPreviewTemporal, archivo.name);
+      } else if (imagenUrlActual && !quitarFotoActual) {
+        actualizarVistaPreviaFoto(imagenUrlActual, "Fotografía actual guardada");
+      } else {
+        actualizarVistaPreviaFoto("", "");
+      }
+    });
+
+    form.querySelector("#cat-quitar-foto").addEventListener("click", function () {
+      limpiarUrlTemporal();
+      inputFoto.value = "";
+      imagenUrlActual = "";
+      quitarFotoActual = true;
+      actualizarVistaPreviaFoto("", "");
+    });
+
     function salirModoEdicion() {
       editandoId = null;
+      imagenUrlActual = "";
+      quitarFotoActual = false;
+      limpiarUrlTemporal();
       form.reset();
+      actualizarVistaPreviaFoto("", "");
       contenedor.querySelector("#cat-titulo").textContent = "Registrar pieza";
-      contenedor.querySelector("#cat-btn-guardar").textContent = "Guardar pieza";
+      btnGuardar.textContent = "Guardar pieza";
       contenedor.querySelector("#cat-cancelar-edicion").hidden = true;
     }
 
@@ -1693,20 +1760,30 @@
       }
 
       lista.innerHTML = productos
-        .map(
-          (pr) => `
+        .map((pr) => {
+          const fotoSrc = pr.imagenUrl || FOTOS_JOYERIA[pr.tipoAccesorio] || FOTOS_JOYERIA.General;
+          return `
           <article class="ficha">
-          <h3>${escapar(pr.nombrePieza)}</h3>
-          <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
-          <p class="datos"><span class="dato">${escapar(pr.tipoAccesorio)}</span></p>
+          <div style="display:flex;gap:14px;align-items:flex-start;">
+            <img src="${escapar(fotoSrc)}" alt="${escapar(pr.nombrePieza)}"
+                 style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #e7e2d8;flex-shrink:0;">
+            <div style="flex:1;min-width:0;">
+              <h3>${escapar(pr.nombrePieza)}</h3>
+              <p class="precio">${escapar(formatoPesos.format(pr.precio))}</p>
+              <p class="datos">
+                <span class="dato">${escapar(pr.tipoAccesorio)}</span>
+                <span class="dato">${pr.imagenUrl ? "Foto real" : "Foto de muestra"}</span>
+              </p>
+            </div>
+          </div>
           ${pr.descripcion ? "<p>" + escapar(pr.descripcion) + "</p>" : ""}
           ${pr.materialPersonalizable ? "<p>Material personalizable: " + escapar(pr.materialPersonalizable) + "</p>" : ""}
           <div class="acciones">
             <button type="button" class="boton boton-chico" data-editar-producto="${pr.idProducto}">Editar</button>
             <button type="button" class="boton boton-chico" data-eliminar-producto="${pr.idProducto}">Eliminar</button>
           </div>
-          </article>`
-        )
+          </article>`;
+        })
         .join("");
     }
 
@@ -1743,14 +1820,20 @@
         if (!pieza || mi !== vistaActiva) return;
 
         editandoId = id;
+        imagenUrlActual = pieza.imagenUrl || "";
+        quitarFotoActual = false;
+        limpiarUrlTemporal();
+        inputFoto.value = "";
+
         form.querySelector("#cat-nombre").value = pieza.nombrePieza;
         form.querySelector("#cat-tipo").value = pieza.tipoAccesorio;
         form.querySelector("#cat-precio").value = pieza.precio;
         form.querySelector("#cat-descripcion").value = pieza.descripcion || "";
         form.querySelector("#cat-material").value = pieza.materialPersonalizable || "";
+        actualizarVistaPreviaFoto(imagenUrlActual, "Fotografía actual guardada");
 
         contenedor.querySelector("#cat-titulo").textContent = "Editar pieza #" + id;
-        contenedor.querySelector("#cat-btn-guardar").textContent = "Actualizar pieza";
+        btnGuardar.textContent = "Actualizar pieza";
         contenedor.querySelector("#cat-cancelar-edicion").hidden = false;
         mostrarMensaje(null, "");
         form.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1801,19 +1884,33 @@
       }
 
       const eraEdicion = editandoId !== null;
+      const archivoFoto = inputFoto.files && inputFoto.files[0] ? inputFoto.files[0] : null;
       bloquearEnvio(form, true);
+      if (archivoFoto) btnGuardar.textContent = "Subiendo fotografía…";
+
       try {
+        let imagenUrlFinal = quitarFotoActual ? "" : imagenUrlActual;
+        if (archivoFoto && typeof window.Datos.subirImagenProducto === "function") {
+          imagenUrlFinal = await window.Datos.subirImagenProducto(archivoFoto);
+        }
+
         if (eraEdicion) {
           await window.Datos.actualizarProducto({
             ...producto,
             idProducto: editandoId,
             precio: Number(producto.precio),
+            imagenUrl: imagenUrlFinal,
           });
         } else {
-          await window.Datos.guardarProducto({ ...producto, precio: Number(producto.precio) });
+          await window.Datos.guardarProducto({
+            ...producto,
+            precio: Number(producto.precio),
+            imagenUrl: imagenUrlFinal,
+          });
         }
       } catch (error) {
         bloquearEnvio(form, false);
+        btnGuardar.textContent = eraEdicion ? "Actualizar pieza" : "Guardar pieza";
         if (mi === vistaActiva) mostrarMensaje(contenedor.querySelector("#cat-error"), mensajeDeError(error));
         return;
       }

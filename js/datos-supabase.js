@@ -6,6 +6,7 @@
 
   const ESTADOS = { PENDIENTE: "Pendiente", EN_PROCESO: "En proceso", ENTREGADO: "Entregado", CANCELADO: "Cancelado" };
   const TIPOS_ACCESORIO = ["Anillo", "Aretes", "Collar", "Pulsera"];
+  const BUCKET_PRODUCTOS = "productos";
 
   // ------------------------------------------------------------------
   // Traducción de errores a mensajes que una persona entiende
@@ -55,6 +56,7 @@
     precio: Number(f.precio),
     descripcion: f.descripcion ?? "",
     materialPersonalizable: f.material_personalizable ?? "",
+    imagenUrl: f.imagen_url ?? "",
   });
 
   const aPedido = (f) => ({
@@ -144,7 +146,36 @@
       return true;
     }
 
-    // ---- Productos (RF2) ----
+    // ---- Productos (RF2) + Fotografía en Storage ----
+    async function subirImagenProducto(archivo) {
+      if (!archivo) return "";
+      if (!String(archivo.type || "").startsWith("image/")) {
+        throw new Error("El archivo seleccionado debe ser una imagen (JPG, PNG o WebP).");
+      }
+      if (archivo.size > 8 * 1024 * 1024) {
+        throw new Error("La fotografía pesa más de 8 MB. Elige una imagen más ligera.");
+      }
+
+      const extOriginal = (archivo.name && archivo.name.split(".").pop()) || "jpg";
+      const extLimpia = extOriginal.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const ruta = "piezas/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + extLimpia;
+
+      let subida;
+      try {
+        subida = await cliente.storage.from(BUCKET_PRODUCTOS).upload(ruta, archivo, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: archivo.type || "image/jpeg",
+        });
+      } catch (e) {
+        throw traducirError(e);
+      }
+      if (subida.error) throw traducirError(subida.error);
+
+      const { data } = cliente.storage.from(BUCKET_PRODUCTOS).getPublicUrl(ruta);
+      return (data && data.publicUrl) || "";
+    }
+
     async function guardarProducto(d) {
       const x = d || {};
       const fila = await esperar(
@@ -156,6 +187,7 @@
             precio: Number(x.precio),
             descripcion: x.descripcion ?? "",
             material_personalizable: x.materialPersonalizable ?? "",
+            imagen_url: x.imagenUrl ? x.imagenUrl : null,
           })
           .select()
           .single()
@@ -175,16 +207,21 @@
 
     async function actualizarProducto(d) {
       const x = d || {};
+      const cambios = {
+        nombre_pieza: x.nombrePieza ?? "",
+        tipo_accesorio: x.tipoAccesorio ?? "",
+        precio: Number(x.precio),
+        descripcion: x.descripcion ?? "",
+        material_personalizable: x.materialPersonalizable ?? "",
+      };
+      if (x.imagenUrl !== undefined) {
+        cambios.imagen_url = x.imagenUrl ? x.imagenUrl : null;
+      }
+
       const fila = await esperar(
         cliente
           .from("productos")
-          .update({
-            nombre_pieza: x.nombrePieza ?? "",
-            tipo_accesorio: x.tipoAccesorio ?? "",
-            precio: Number(x.precio),
-            descripcion: x.descripcion ?? "",
-            material_personalizable: x.materialPersonalizable ?? "",
-          })
+          .update(cambios)
           .eq("id", Number(x.idProducto))
           .select()
           .single()
@@ -263,7 +300,7 @@
       TIPOS_ACCESORIO,
       inicializarDatos: async () => true,
       guardarCliente, obtenerClientes, obtenerClientePorId, eliminarCliente,
-      guardarProducto, obtenerProductos, obtenerProductoPorId, actualizarProducto, eliminarProducto,
+      subirImagenProducto, guardarProducto, obtenerProductos, obtenerProductoPorId, actualizarProducto, eliminarProducto,
       guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
       obtenerPartidasDePedido,
     };
