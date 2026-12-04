@@ -12,7 +12,7 @@
   const FOTOS_JOYERIA = {
     Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=1400&q=85",
     Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1400&q=85",
-    Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=1400&q=85",
+    Aretes: "https://images.unsplash.com/photo-1630019852942-f89202989a59?auto=format&fit=crop&w=1400&q=85",
     Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=1400&q=85",
     General: "https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=1800&q=85",
   };
@@ -358,6 +358,15 @@
     document.body.classList.add("modo-vitrina");
     document.title = "MOVIKA · Joyería en Plata 925";
     inyectarEstilosVitrinaExtra();
+    if (!window.__movikaImgFallbackInit) {
+      window.__movikaImgFallbackInit = true;
+      document.addEventListener("error", function (ev) {
+        const img = ev.target;
+        if (!img || img.tagName !== "IMG" || img.dataset.movikaFallback) return;
+        img.dataset.movikaFallback = "1";
+        img.src = FOTOS_JOYERIA.General;
+      }, true);
+    }
 
     let filtroActual = "";
     let navKeyActual = "";
@@ -732,7 +741,7 @@
     let scrollTicking = false;
     function animarCortinasScroll() {
       scrollTicking = false;
-      if (mi !== vistaActiva || vistaActual !== "inicio") return;
+      if (mi !== vistaActiva || vistaActual !== "inicio" || window.innerWidth <= 900) return;
       const navH = navbar ? navbar.offsetHeight : 108;
       stages.forEach((st) => {
         const bg = st.querySelector(".pd-stage-bg");

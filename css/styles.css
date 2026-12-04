@@ -2565,3 +2565,195 @@ body.modo-vitrina .suelo {
   display: grid;
   place-items: center;
 }
+
+
+/* MOVIKA MOBILE FIX 900PX */
+html,
+body.modo-vitrina,
+body.modo-vitrina .app-shell,
+body.modo-vitrina .contenido {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 900px) {
+  .pd-navbar {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+  .pd-nav-top {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 10px 14px !important;
+    width: 100% !important;
+  }
+  .pd-logo-wrap {
+    order: 1;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .pd-logo {
+    font-size: 1.35rem !important;
+    letter-spacing: 0.14em !important;
+  }
+  .pd-logo-badge {
+    display: none !important;
+  }
+  .pd-nav-actions {
+    order: 2;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    flex-shrink: 0;
+  }
+  .pd-nav-actions .pd-icon-btn {
+    padding: 6px 8px !important;
+    gap: 4px !important;
+  }
+  .pd-nav-actions .pd-icon-btn span:not(.pd-badge-count) {
+    display: none !important;
+  }
+  .pd-search-box {
+    order: 3;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  .pd-search-box input {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 0.85rem !important;
+    padding: 8px 12px 8px 34px !important;
+  }
+  .pd-cat-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start !important;
+    gap: 16px !important;
+    padding: 8px 14px !important;
+    width: 100% !important;
+  }
+  .pd-cat-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .pd-cat-link {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 0.8rem !important;
+    padding: 4px 2px !important;
+  }
+  .pd-megamenu {
+    display: none !important;
+  }
+
+  /* Apilado vertical limpio sin cortinas sticky encimadas en celular */
+  .pd-sticky-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+  }
+  .pd-stage {
+    position: relative !important;
+    top: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .pd-stage-bg {
+    transform: none !important;
+  }
+  .pd-hero {
+    min-height: 460px !important;
+    height: auto !important;
+    padding: 36px 18px 74px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+  }
+  .pd-hero-title {
+    font-size: clamp(1.65rem, 7vw, 2.2rem) !important;
+    line-height: 1.15 !important;
+  }
+  .pd-hero-gem-dock {
+    display: none !important;
+  }
+  .pd-split-band {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+  }
+  .pd-split-media {
+    width: 100% !important;
+    height: 290px !important;
+    min-height: 290px !important;
+  }
+  .pd-split-copy {
+    width: 100% !important;
+    padding: 28px 18px 36px !important;
+  }
+  .pd-campaign-banner {
+    min-height: 390px !important;
+    height: auto !important;
+    padding: 36px 18px 72px !important;
+  }
+  .pd-shop-by-cat {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    padding: 28px 16px !important;
+    gap: 20px !important;
+  }
+  .pd-sbc-list {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .pd-sbc-gallery {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .pd-sbc-frame {
+    height: 260px !important;
+  }
+  .pd-stage-piece-badge {
+    left: 14px !important;
+    right: 14px !important;
+    bottom: 14px !important;
+    text-align: center;
+    font-size: 0.74rem !important;
+    padding: 8px 12px !important;
+  }
+  .pd-products-section {
+    padding: 36px 16px !important;
+  }
+  .pd-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  .pd-pdp-view {
+    padding: 20px 16px 48px !important;
+  }
+  .pd-pdp-grid {
+    grid-template-columns: 1fr !important;
+    gap: 24px !important;
+  }
+  .pd-footer {
+    padding: 36px 18px 28px !important;
+  }
+  .pd-perks,
+  .pd-footer-cols {
+    grid-template-columns: 1fr !important;
+    gap: 18px !important;
+  }
+}
