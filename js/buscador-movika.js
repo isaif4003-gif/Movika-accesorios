@@ -144,131 +144,130 @@
         width: 38px; height: 38px; border-radius: 999px;
         background: transparent; border: 1px solid transparent;
         color: #111111; cursor: pointer;
-        transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        transition: opacity .2s ease, transform .2s ease;
       }
-      .mv-lupa-trigger:hover {
-        background: #f5f4f0; border-color: #e6e3de; transform: scale(1.04);
-      }
+      .mv-lupa-trigger:hover { opacity: 0.65; transform: scale(1.04); }
       .mv-srch-overlay {
         position: fixed; left: 0; right: 0; bottom: 0; top: 96px;
-        z-index: 115; background: rgba(17, 17, 17, 0.28);
+        z-index: 115; background: rgba(0, 0, 0, 0.16);
         display: none;
       }
       .mv-srch-overlay.abierto { display: block; }
       .mv-srch-drawer {
         width: 100%; background: #ffffff;
-        border-top: 1px solid #e6e3de; border-bottom: 1px solid #e6e3de;
-        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.13);
-        max-height: 430px; overflow: hidden;
+        border-top: 1px solid rgba(0, 0, 0, 0.06);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.07);
+        max-height: 550px; overflow: hidden;
         display: flex; flex-direction: column;
       }
       .mv-srch-input-band {
-        background: #faf9f6; border-bottom: 1px solid #ece9e2;
-        padding: 10px 24px;
+        background: #ffffff;
+        padding: 18px 28px 6px;
       }
       .mv-srch-input-wrap {
-        max-width: 1272px; margin: 0 auto;
+        max-width: 1264px; margin: 0 auto;
         display: flex; align-items: center; gap: 12px;
-        background: #ffffff; border: 1px solid #d6d3d1;
-        padding: 8px 14px; transition: border-color .2s ease;
+        background: #ffffff; border-bottom: 1px solid #d4d4d4;
+        padding: 8px 2px; transition: border-color .2s ease;
       }
-      .mv-srch-input-wrap:focus-within { border-color: #111111; }
+      .mv-srch-input-wrap:focus-within { border-bottom-color: #111111; }
       .mv-srch-field {
         flex: 1; border: none; outline: none; background: transparent;
         font-size: .9rem; color: #111111; font-family: inherit;
       }
-      .mv-srch-clear {
-        background: none; border: none; font-size: .7rem;
-        letter-spacing: .12em; text-transform: uppercase;
-        color: #78716c; cursor: pointer; display: none;
+      .mv-srch-field::placeholder { color: #a3a3a3; }
+      .mv-srch-clear, .mv-srch-close {
+        background: none; border: none; font-size: .68rem;
+        letter-spacing: .14em; text-transform: uppercase;
+        color: #737373; cursor: pointer; padding: 3px 0;
+        transition: color .2s ease;
       }
+      .mv-srch-clear:hover, .mv-srch-close:hover { color: #111111; }
+      .mv-srch-clear { display: none; }
       .mv-srch-clear.visible { display: inline-block; }
       .mv-srch-grid {
         max-width: 1320px; width: 100%; margin: 0 auto;
-        display: grid; grid-template-columns: 235px 1fr;
-        min-height: 215px; max-height: 368px;
+        display: grid; grid-template-columns: 220px 1fr;
+        min-height: 310px; max-height: 480px;
       }
       .mv-srch-rail {
-        background: #faf9f6; border-right: 1px solid #ece9e2;
-        padding: 16px 20px; overflow-y: auto;
-        display: flex; flex-direction: column; gap: 14px;
+        background: #ffffff;
+        padding: 22px 28px; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 20px;
       }
       .mv-srch-kicker {
-        font-size: .65rem; font-weight: 700; letter-spacing: .16em;
-        text-transform: uppercase; color: #78716c; margin: 0 0 7px;
+        font-size: .64rem; font-weight: 600; letter-spacing: .16em;
+        text-transform: uppercase; color: #8c8c8c; margin: 0 0 8px;
       }
       .mv-srch-list {
         list-style: none; margin: 0; padding: 0;
-        display: flex; flex-direction: column; gap: 6px;
+        display: flex; flex-direction: column; gap: 7px;
       }
       .mv-srch-item {
         background: none; border: none; padding: 1px 0; text-align: left;
-        font-size: .81rem; color: #57534e; cursor: pointer;
+        font-size: .82rem; color: #666666; cursor: pointer;
         transition: color .2s ease, transform .2s ease;
       }
       .mv-srch-item:hover, .mv-srch-item.activo {
-        color: #111111; font-weight: 600; transform: translateX(4px);
+        color: #111111; font-weight: 500; transform: translateX(4px);
       }
       .mv-srch-main {
-        padding: 16px 24px; overflow-y: auto; background: #ffffff;
+        padding: 22px 28px 28px; overflow-y: auto; background: #ffffff;
         display: flex; flex-direction: column;
       }
       .mv-srch-bar {
         display: flex; align-items: center; justify-content: space-between;
-        padding-bottom: 10px; margin-bottom: 14px;
-        border-bottom: 1px solid #efede8;
+        margin-bottom: 18px;
       }
       .mv-srch-status {
-        font-size: .7rem; letter-spacing: .14em; text-transform: uppercase;
-        color: #57534e; font-weight: 600;
-      }
-      .mv-srch-close {
-        background: none; border: none; font-size: .7rem;
-        letter-spacing: .14em; text-transform: uppercase;
-        color: #111111; font-weight: 700; cursor: pointer; padding: 3px 0;
+        font-size: .68rem; letter-spacing: .15em; text-transform: uppercase;
+        color: #737373; font-weight: 500;
       }
       .mv-srch-cards {
-        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px;
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px;
       }
       .mv-srch-card {
-        border: 1px solid #ece9e2; background: #ffffff; cursor: pointer;
-        display: flex; flex-direction: column; transition: border-color .2s ease;
+        background: #ffffff; border: none; cursor: pointer;
+        display: flex; flex-direction: column; text-align: left;
       }
-      .mv-srch-card:hover { border-color: #111111; }
       .mv-srch-thumb {
-        width: 100%; height: 124px; background: #f7f6f3; overflow: hidden;
+        width: 100%; aspect-ratio: 4 / 5; background: #fafafa;
+        overflow: hidden; margin-bottom: 10px;
       }
       .mv-srch-thumb img {
-        width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease;
+        width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease;
       }
       .mv-srch-card:hover .mv-srch-thumb img { transform: scale(1.03); }
       .mv-srch-info {
-        padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; flex: 1;
+        padding: 0; display: flex; flex-direction: column; gap: 4px;
       }
       .mv-srch-meta {
-        font-size: .62rem; letter-spacing: .13em; text-transform: uppercase; color: #78716c;
+        font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: #8c8c8c;
       }
       .mv-srch-title {
-        font-family: Georgia, serif; font-size: .86rem; color: #111111; margin: 0;
+        font-family: Georgia, serif; font-size: .92rem; font-weight: 400;
+        color: #111111; margin: 0; line-height: 1.35;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .mv-srch-price {
-        font-size: .8rem; font-weight: 600; color: #111111; margin-top: 2px;
+        font-size: .83rem; font-weight: 500; color: #262626; margin-top: 2px;
       }
-      .mv-srch-btn {
-        margin-top: 8px; width: 100%; padding: 7px 8px;
-        background: #111111; color: #ffffff; border: 1px solid #111111;
-        font-size: .66rem; font-weight: 700; letter-spacing: .14em;
-        text-transform: uppercase; cursor: pointer; transition: background .2s ease;
+      .mv-srch-action {
+        margin-top: 5px; font-size: .7rem; letter-spacing: .13em;
+        text-transform: uppercase; color: #666666;
+        transition: color .2s ease, transform .2s ease;
       }
-      .mv-srch-btn:hover { background: #292524; }
+      .mv-srch-card:hover .mv-srch-action {
+        color: #111111; transform: translateX(3px);
+      }
       @media (max-width: 900px) {
-        .mv-srch-drawer { max-height: 72vh; }
-        .mv-srch-grid { grid-template-columns: 1fr; max-height: calc(72vh - 56px); }
+        .mv-srch-drawer { max-height: 76vh; }
+        .mv-srch-grid { grid-template-columns: 1fr; max-height: calc(76vh - 56px); }
         .mv-srch-rail { display: none; }
-        .mv-srch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-        .mv-srch-main { padding: 14px; }
-        .mv-srch-input-band { padding: 10px 14px; }
+        .mv-srch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .mv-srch-main { padding: 16px; }
+        .mv-srch-input-band { padding: 12px 16px 4px; }
       }
     `;
     document.head.appendChild(style);
@@ -334,7 +333,7 @@
       <div class="mv-srch-drawer" role="region" aria-label="Buscador de piezas Movika">
         <div class="mv-srch-input-band">
           <div class="mv-srch-input-wrap">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57534e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="7.5"></circle>
               <line x1="20.5" y1="20.5" x2="16.35" y2="16.35"></line>
             </svg>
@@ -377,7 +376,7 @@
 
     const drawerInput = overlay.querySelector("#mv-drawer-input");
     const clearBtn = overlay.querySelector("#mv-drawer-clear");
-    const cardsEl = popoverCards = overlay.querySelector("#mv-srch-cards");
+    const cardsEl = overlay.querySelector("#mv-srch-cards");
     const statusEl = overlay.querySelector("#mv-srch-status");
 
     function posicionarDebajoHeader() {
@@ -392,10 +391,9 @@
       const tieneFiltroCat = filtroCategoria !== "todas";
       clearBtn.classList.toggle("visible", tieneTexto || tieneFiltroCat);
 
-      // Si no hay texto escrito ni categoria seleccionada, mantener el area de resultados vacia
       if (!tieneTexto && !tieneFiltroCat) {
         statusEl.textContent = "Buscador Movika · Plata Ley 925";
-        cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:42px 16px;text-align:center;color:#78716c;font-size:.86rem;">
+        cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:64px 16px;text-align:center;color:#8c8c8c;font-size:.86rem;">
           Escribe arriba el nombre o tipo de joya para ver las coincidencias.
         </div>`;
         cardsEl._items = [];
@@ -418,7 +416,7 @@
       statusEl.textContent = `${etiqueta} (${filtrados.length})`;
 
       if (!filtrados.length) {
-        cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:34px 12px;text-align:center;color:#57534e;font-size:.86rem;">
+        cardsEl.innerHTML = `<div style="grid-column:1/-1;padding:48px 12px;text-align:center;color:#737373;font-size:.86rem;">
           No encontramos coincidencias para <strong>"${esc(raw.trim())}"</strong>.
         </div>`;
         cardsEl._items = [];
@@ -434,7 +432,7 @@
             <span class="mv-srch-meta">${esc(p.material)} · ${esc(p.categoria)}</span>
             <h5 class="mv-srch-title">${esc(p.nombre)}</h5>
             <div class="mv-srch-price">${esc(formatoPrecio(p.precio))}</div>
-            <button type="button" class="mv-srch-btn">Ver pieza</button>
+            <span class="mv-srch-action">Ver pieza →</span>
           </div>
         </article>
       `).join("");
