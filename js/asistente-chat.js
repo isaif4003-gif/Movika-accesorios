@@ -1,5 +1,5 @@
 (function () {
-  const WHATSAPP_FALLBACK = "525500000000";
+  const WHATSAPP_FALLBACK = "525531190259";
   const IMG_FALLBACK = "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80";
 
   function esVitrina() {
@@ -110,6 +110,37 @@
     return `https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   }
 
+  async function respaldoClienteDesdeSupabase(pregunta) {
+    const sb = window.clienteSupabase;
+    if (!sb) return null;
+    const { data: rows, error } = await sb.from("productos").select("*");
+    if (error || !Array.isArray(rows)) return null;
+
+    const disponibles = rows
+      .filter((r) => Number(r.stock ?? r.existencias ?? 1) > 0)
+      .map((r) => ({
+        id: r.id,
+        nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
+        categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
+        precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
+        imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
+      }));
+
+    const q = String(pregunta || "").toLowerCase();
+    let filtradas = disponibles;
+    if (/anillo/.test(q)) filtradas = disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
+    else if (/collar/.test(q)) filtradas = disponibles.filter((p) => /collar/i.test(`${p.categoria} ${p.nombre}`));
+    else if (/arete/.test(q)) filtradas = disponibles.filter((p) => /arete/i.test(`${p.categoria} ${p.nombre}`));
+    else if (/pulsera/.test(q)) filtradas = disponibles.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`));
+    else if (/500|regalo|barat|econom/.test(q)) filtradas = disponibles.filter((p) => p.precio > 0 && p.precio <= 500);
+
+    const seleccion = (filtradas.length ? filtradas : disponibles).slice(0, 3);
+    return {
+      respuesta: "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Puedes abrir cualquiera o apartarla por WhatsApp:",
+      productos: seleccion
+    };
+  }
+
   function init() {
     if (!esVitrina() || document.getElementById("mv-chat-launcher")) return;
     inyectarEstilos();
@@ -217,19 +248,29 @@
       sendEl.disabled = true;
       const wait = burbuja("bot", "Revisando catálogo de Plata 925...");
       try {
+        let data = null;
         const resp = await fetch("/api/asistente", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ mensaje: limpio, historial })
         });
-        const data = await resp.json();
+        if (resp.ok) {
+          data = await resp.json();
+        }
+        if (!data || (!data.respuesta && data.error)) {
+          data = await respaldoClienteDesdeSupabase(limpio);
+        }
         wait.remove();
-        const txt = data.respuesta || data.error || "Con gusto te ayudo por WhatsApp.";
-        burbuja("bot", txt, data.productos || []);
+        const txt = (data && data.respuesta) || "Con gusto te ayudo por WhatsApp.";
+        const prods = (data && Array.isArray(data.productos)) ? data.productos : [];
+        burbuja("bot", txt, prods);
         historial.push({ rol: "bot", texto: txt });
         waBarEl.href = linkWa();
       } catch (_) {
-        wait.textContent = "Hubo un problema de conexión. Puedes escribirnos directo por WhatsApp abajo.";
+        const local = await respaldoClienteDesdeSupabase(limpio).catch(() => null);
+        wait.remove();
+        const txt = (local && local.respuesta) || "Con gusto te ayudo por WhatsApp abajo.";
+        burbuja("bot", txt, (local && local.productos) || []);
       } finally {
         inputEl.disabled = false;
         sendEl.disabled = false;
@@ -253,91 +294,4 @@
   } else {
     setTimeout(init, 350);
   }
-})();
-
-(function () {
-  if (window.__mvChatFallbackInstalled) return;
-  window.__mvChatFallbackInstalled = true;
-
-  const origFetch = window.fetch.bind(window);
-
-  function formatoMXN(n) {
-    return "$" + Number(n || 0).toLocaleString("es-MX", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }) + " MXN";
-  }
-
-  async function respuestaDesdeCatalogoVivo(bodyRaw) {
-    let pregunta = "";
-    try {
-      const parsed = JSON.parse(bodyRaw || "{}");
-      pregunta = String(
-        parsed.message || parsed.mensaje || parsed.prompt ||
-        (Array.isArray(parsed.messages) ? (parsed.messages[parsed.messages.length - 1]?.content || "") : "")
-      ).toLowerCase();
-    } catch (_) {}
-
-    const sb = window.clienteSupabase;
-    if (!sb) return null;
-
-    const { data: rows, error } = await sb.from("productos").select("*");
-    if (error || !Array.isArray(rows) || !rows.length) return null;
-
-    const piezas = rows
-      .filter((r) => Number(r.stock ?? r.existencias ?? 1) > 0)
-      .map((r) => ({
-        nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
-        tipo: (r.tipo_accesorio || r.tipoAccesorio || r.categoria || "").toLowerCase(),
-        precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
-        material: r.material_personalizable || r.materialPersonalizable || "Plata Ley 925"
-      }));
-
-    let filtradas = piezas;
-    if (/anillo/.test(pregunta)) filtradas = piezas.filter((p) => /anillo/.test(p.tipo) || /anillo/.test(p.nombre.toLowerCase()));
-    else if (/collar/.test(pregunta)) filtradas = piezas.filter((p) => /collar/.test(p.tipo) || /collar/.test(p.nombre.toLowerCase()));
-    else if (/arete/.test(pregunta)) filtradas = piezas.filter((p) => /arete/.test(p.tipo) || /arete/.test(p.nombre.toLowerCase()));
-    else if (/pulsera/.test(pregunta)) filtradas = piezas.filter((p) => /pulsera/.test(p.tipo) || /pulsera/.test(p.nombre.toLowerCase()));
-    else if (/500|regalo|barat|econom/.test(pregunta)) filtradas = piezas.filter((p) => p.precio > 0 && p.precio <= 500);
-
-    const listaFinal = filtradas.length ? filtradas.slice(0, 5) : piezas.slice(0, 4);
-    const lineas = listaFinal.map((p) => `• ${p.nombre} — ${formatoMXN(p.precio)} (${p.material})`);
-
-    return (
-      `Estas son las piezas disponibles en este momento en nuestro catálogo:\n\n` +
-      lineas.join("\n") +
-      `\n\nSi te interesa alguna, puedes abrir su ficha en la vitrina o escribirnos directo por WhatsApp para apartarla.`
-    );
-  }
-
-  window.fetch = async function (input, init) {
-    const url = typeof input === "string" ? input : (input && input.url) || "";
-    if (!url.includes("/api/chat")) {
-      return origFetch(input, init);
-    }
-
-    try {
-      let res = await origFetch(input, init);
-      if (!res.ok) {
-        await new Promise((r) => setTimeout(r, 850));
-        res = await origFetch(input, init);
-      }
-      if (res.ok) return res;
-    } catch (_) {}
-
-    const textoRespaldo = await respuestaDesdeCatalogoVivo(init && init.body);
-    if (textoRespaldo) {
-      return new Response(
-        JSON.stringify({
-          reply: textoRespaldo,
-          respuesta: textoRespaldo,
-          text: textoRespaldo,
-          message: textoRespaldo
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }
-
-    return origFetch(input, init);
-  };
 })();

@@ -19,11 +19,67 @@ async function obtenerCatalogoVivo() {
       stock: Number(r.stock ?? r.existencias ?? 1),
       imagen: r.imagen_url || r.imagenUrl || r.imagen || ""
     }));
-  } catch (_) { return []; }
+  } catch (_) {
+    return [];
+  }
+}
+
+function respuestaLocalCatalogo(mensaje, disponibles) {
+  const q = String(mensaje || "").toLowerCase();
+
+  if (/talla|medida|dedo/.test(q)) {
+    return {
+      respuesta:
+        "Para saber tu talla de anillo, mide el diámetro interno (en mm) de un anillo que ya te quede bien: 15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8. Si estás entre dos medidas, te sugerimos la mayor.",
+      productos: disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 3)
+    };
+  }
+
+  if (/envio|entrega|donde|punto|llega/.test(q)) {
+    return {
+      respuesta:
+        "Hacemos entregas personales sin costo en puntos céntricos acordados (zona Cuautitlán y alrededores) y envíos seguros a todo México. Al elegir tu pieza, coordinamos fecha y punto exacto por WhatsApp.",
+      productos: []
+    };
+  }
+
+  if (/cuidado|limpi|negra|oxida/.test(q)) {
+    return {
+      respuesta:
+        "Para mantener tu Plata Ley 925 brillante, evita aplicar perfume o cloro directamente sobre la pieza, guárdala en su bolsita cerrada por separado y límpiala suavemente con un paño seco de microfibra.",
+      productos: []
+    };
+  }
+
+  let filtradas = disponibles;
+  if (/anillo/.test(q)) {
+    filtradas = disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/collar/.test(q)) {
+    filtradas = disponibles.filter((p) => /collar/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/arete/.test(q)) {
+    filtradas = disponibles.filter((p) => /arete/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/pulsera/.test(q)) {
+    filtradas = disponibles.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/500|regalo|barat|econom/.test(q)) {
+    filtradas = disponibles.filter((p) => p.precio > 0 && p.precio <= 500);
+  }
+
+  const seleccion = (filtradas.length ? filtradas : disponibles).slice(0, 3);
+  if (!seleccion.length) {
+    return {
+      respuesta: "Nuestro catálogo en Plata Ley 925 se está actualizando. Escríbenos por WhatsApp y te mostramos las piezas disponibles al momento.",
+      productos: []
+    };
+  }
+
+  return {
+    respuesta: `Aquí tienes nuestras piezas disponibles en Plata Ley 925${filtradas.length && filtradas.length < disponibles.length ? " que coinciden con lo que buscas" : ""}. Puedes abrir cualquiera o apartarla directo por WhatsApp:`,
+    productos: seleccion
+  };
 }
 
 async function llamarGemini(apiKey, systemInstruction, contents) {
-  for (const modelo of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+  for (const modelo of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const resp = await fetch(url, {
       method: "POST",
@@ -48,7 +104,11 @@ async function llamarGemini(apiKey, systemInstruction, contents) {
     });
     if (resp.ok) {
       const data = await resp.json();
-      return JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}")
+        .replace(/^```json\s*/i, "")
+        .replace(/```\s*$/i, "")
+        .trim();
+      return JSON.parse(rawText);
     }
   }
   throw new Error("Error conectando con Gemini");
@@ -56,8 +116,6 @@ async function llamarGemini(apiKey, systemInstruction, contents) {
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido" });
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: "Falta configurar GEMINI_API_KEY en Vercel." });
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
@@ -67,8 +125,19 @@ module.exports = async function handler(req, res) {
 
     const catalogo = await obtenerCatalogoVivo();
     const disponibles = catalogo.filter((p) => p.stock > 0);
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return res.status(200).json(respuestaLocalCatalogo(mensaje, disponibles));
+    }
+
     const resumen = disponibles.length
-      ? disponibles.map((p) => `- ID:${p.id} | ${p.nombre} | Categoría: ${p.categoria} | Precio: $${p.precio} MXN | Material: ${p.material} | Stock: ${p.stock}${p.descripcion ? " | Detalle: " + p.descripcion : ""}`).join("\n")
+      ? disponibles
+          .map(
+            (p) =>
+              `- ID:${p.id} | ${p.nombre} | Categoría: ${p.categoria} | Precio: $${p.precio} MXN | Material: ${p.material} | Stock: ${p.stock}${p.descripcion ? " | Detalle: " + p.descripcion : ""}`
+          )
+          .join("\n")
       : "Catálogo en actualización.";
 
     const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería artesanal en Plata Ley 925. Responde con calidez y brevedad (2 a 4 líneas).
@@ -83,20 +152,37 @@ REGLAS:
 CATÁLOGO EN VIVO:
 ${resumen}`;
 
-    const contents = historial
-      .filter((h) => h && h.texto)
-      .map((h) => ({ role: h.rol === "bot" ? "model" : "user", parts: [{ text: String(h.texto).slice(0, 500) }] }));
-    contents.push({ role: "user", parts: [{ text: mensaje }] });
+    const contents = [];
+    for (const h of historial) {
+      if (!h || !h.texto) continue;
+      const role = h.rol === "bot" ? "model" : "user";
+      if (contents.length === 0 && role === "model") continue;
+      if (contents.length > 0 && contents[contents.length - 1].role === role) {
+        contents[contents.length - 1].parts.push({ text: String(h.texto).slice(0, 500) });
+      } else {
+        contents.push({ role, parts: [{ text: String(h.texto).slice(0, 500) }] });
+      }
+    }
+    if (contents.length === 0 || contents[contents.length - 1].role !== "user") {
+      contents.push({ role: "user", parts: [{ text: mensaje }] });
+    }
 
-    const resultado = await llamarGemini(apiKey, systemInstruction, contents);
-    const idsSet = new Set((resultado.ids_recomendados || []).map(Number));
-    const productos = disponibles.filter((p) => idsSet.has(Number(p.id))).slice(0, 3);
+    try {
+      const resultado = await llamarGemini(apiKey, systemInstruction, contents);
+      const idsSet = new Set((resultado.ids_recomendados || []).map(Number));
+      const productos = disponibles.filter((p) => idsSet.has(Number(p.id))).slice(0, 3);
 
-    return res.status(200).json({
-      respuesta: resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.",
-      productos
-    });
+      return res.status(200).json({
+        respuesta: resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.",
+        productos
+      });
+    } catch (_) {
+      return res.status(200).json(respuestaLocalCatalogo(mensaje, disponibles));
+    }
   } catch (_) {
-    return res.status(500).json({ error: "El asesor está ocupado un momento. Intenta de nuevo o escríbenos por WhatsApp." });
+    return res.status(200).json({
+      respuesta: "Con gusto te ayudo a elegir tu pieza en Plata Ley 925. Escríbenos directo por WhatsApp para mostrarte las piezas disponibles al momento.",
+      productos: []
+    });
   }
 };
