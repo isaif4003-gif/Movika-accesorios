@@ -23,7 +23,7 @@
     style.id = "movika-chat-css";
     style.textContent = `
       .mv-chat-launcher {
-        position: fixed; right: 18px; bottom: 18px; z-index: 120;
+        position: fixed; left: 18px; bottom: 18px; z-index: 120;
         display: inline-flex; align-items: center; gap: 9px;
         background: #111; color: #fff; border: 1px solid rgba(255,255,255,.18);
         border-radius: 999px; padding: 12px 18px; font: 600 .84rem inherit;
@@ -36,7 +36,7 @@
         box-shadow: 0 0 0 3px rgba(52,211,153,.25);
       }
       .mv-chat-panel {
-        position: fixed; right: 18px; bottom: 74px; z-index: 121;
+        position: fixed; left: 18px; bottom: 74px; z-index: 121;
         width: 370px; max-width: calc(100vw - 24px);
         height: 520px; max-height: calc(100vh - 105px);
         background: #fff; border: 1px solid #e7e2d8; border-radius: 16px;
@@ -92,7 +92,7 @@
         border-top: 1px solid #a7f3d0; padding: 7px 10px; font-size: .74rem; font-weight: 700; text-decoration: none;
       }
       @media (max-width: 480px) {
-        .mv-chat-launcher { right: 12px; bottom: 12px; padding: 10px 14px; font-size: .8rem; }
+        .mv-chat-launcher { left: 12px; bottom: 12px; padding: 10px 14px; font-size: .8rem; }
         .mv-chat-panel { right: 12px; left: 12px; width: auto; max-width: none; bottom: 64px; height: 68vh; }
       }
     `;
