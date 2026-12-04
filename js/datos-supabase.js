@@ -1,399 +1,353 @@
 /**
- * datos-supabase.js — Capa de persistencia en Supabase (PostgreSQL + Storage + Cuentas Vitrina)
+ * datos-supabase.js — Capa de DATOS en la nube (Supabase) · Movika Accesorios
  */
-(function () {
+(function (global) {
   "use strict";
 
-  const BUCKET_FOTOS = "productos";
+  const ESTADOS = { PENDIENTE: "Pendiente", EN_PROCESO: "En proceso", ENTREGADO: "Entregado", CANCELADO: "Cancelado" };
+  const TIPOS_ACCESORIO = ["Anillo", "Aretes", "Collar", "Pulsera"];
+  const BUCKET_PRODUCTOS = "productos";
 
-  const cfg =
-    window.SUPABASE_CONFIG ||
-    window.CONFIG_SUPABASE ||
-    (typeof SUPABASE_CONFIG !== "undefined" ? SUPABASE_CONFIG : null) ||
-    (typeof CONFIG_SUPABASE !== "undefined" ? CONFIG_SUPABASE : null) ||
-    {};
+  // ------------------------------------------------------------------
+  // Traducción de errores a mensajes que una persona entiende
+  // ------------------------------------------------------------------
+  function traducirError(error) {
+    const codigo = String((error && error.code) || "");
+    const mensaje = String((error && error.message) || "");
 
-  const url =
-    window.SUPABASE_URL ||
-    (typeof SUPABASE_URL !== "undefined" ? SUPABASE_URL : "") ||
-    cfg.url ||
-    cfg.supabaseUrl ||
-    "";
-
-  const anonKey =
-    window.SUPABASE_ANON_KEY ||
-    window.SUPABASE_KEY ||
-    (typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "") ||
-    (typeof SUPABASE_KEY !== "undefined" ? SUPABASE_KEY : "") ||
-    cfg.anonKey ||
-    cfg.claveAnon ||
-    cfg.key ||
-    cfg.publicKey ||
-    "";
-
-  const cliente =
-    window.supabaseClient ||
-    (window.supabase &&
-    typeof window.supabase.createClient === "function" &&
-    url &&
-    anonKey
-      ? window.supabase.createClient(url, anonKey)
-      : null);
-
-  if (!cliente) {
-    window.ERROR_NUBE =
-      "No se pudo inicializar Supabase. Verifica SUPABASE_URL y SUPABASE_ANON_KEY en config-supabase.js.";
-    return;
-  }
-
-  if (!window.supabaseClient) {
-    window.supabaseClient = cliente;
-  }
-
-  function lanzarSiError(error, respaldo) {
-    if (error) {
-      throw new Error(error.message || respaldo || "Error al comunicarse con Supabase.");
+    if (/failed to fetch|networkerror|load failed/i.test(mensaje)) {
+      return new Error("No se pudo conectar con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.");
     }
+    if (codigo === "42501" || codigo === "PGRST301" || /jwt|row-level security|permission denied/i.test(mensaje)) {
+      if (typeof global.dispatchEvent === "function" && typeof global.Event === "function") {
+        global.dispatchEvent(new global.Event("movika:sesion-expirada"));
+      }
+      return new Error("Tu sesión ya no es válida o no tienes permiso. Inicia sesión de nuevo.");
+    }
+    if (codigo === "23503") {
+      return new Error("El cliente o la pieza ya no existe. Actualiza la pantalla.");
+    }
+    if (codigo === "23514" || codigo === "23502" || codigo === "22P02") {
+      return new Error("Los datos no cumplen las reglas de la base de datos. Revísalos e inténtalo de nuevo.");
+    }
+    if (codigo === "P0001") {
+      return new Error(mensaje || "La base de datos rechazó el cambio.");
+    }
+    return new Error("Error de la base de datos: " + (mensaje || "desconocido"));
   }
 
   // ------------------------------------------------------------------
-  // Mapeadores snake_case (BD) <-> camelCase (App)
+  // Conversión entre las filas de la base (snake_case) y los objetos de la página (camelCase)
   // ------------------------------------------------------------------
+  const aCliente = (f) => ({
+    idCliente: f.id,
+    nombre: f.nombre,
+    contactoWhatsapp: f.contacto_whatsapp,
+    metalPreferido: f.metal_preferido ?? "",
+    talla: f.talla ?? "",
+    fechaImportante: f.fecha_importante ?? "",
+    notasPreferencias: f.notas_preferencias ?? "",
+  });
 
-  function mapearCliente(fila) {
-    if (!fila) return null;
-    return {
-      idCliente: Number(fila.id_cliente),
-      nombre: fila.nombre || "",
-      contactoWhatsapp: fila.contacto_whatsapp || "",
-      metalPreferido: fila.metal_preferido || "",
-      talla: fila.talla || "",
-      fechaImportante: fila.fecha_importante || "",
-      notasPreferencias: fila.notas_preferencias || "",
-    };
-  }
+  const aProducto = (f) => ({
+    idProducto: f.id,
+    nombrePieza: f.nombre_pieza,
+    tipoAccesorio: f.tipo_accesorio,
+    precio: Number(f.precio),
+    descripcion: f.descripcion ?? "",
+    materialPersonalizable: f.material_personalizable ?? "",
+    imagenUrl: f.imagen_url ?? "",
+  });
 
-  function mapearProducto(fila) {
-    if (!fila) return null;
-    return {
-      idProducto: Number(fila.id_producto),
-      nombrePieza: fila.nombre_pieza || "",
-      tipoAccesorio: fila.tipo_accesorio || "",
-      precio: Number(fila.precio || 0),
-      descripcion: fila.descripcion || "",
-      materialPersonalizable: fila.material_personalizable || "Plata 925",
-      imagenUrl: fila.imagen_url || "",
-    };
-  }
+  const aPedido = (f) => ({
+    idPedido: f.id,
+    idCliente: f.id_cliente,
+    fechaCreacion: f.fecha_creacion,
+    fechaCompromiso: f.fecha_compromiso,
+    estado: f.estado,
+    puntoEntrega: f.punto_entrega,
+    motivoCancelacion: f.motivo_cancelacion ?? "",
+    total: Number(f.total),
+  });
 
-  function mapearPedido(fila) {
-    if (!fila) return null;
-    return {
-      idPedido: Number(fila.id_pedido),
-      idCliente:
-        fila.id_cliente !== null && fila.id_cliente !== undefined
-          ? Number(fila.id_cliente)
-          : null,
-      puntoEntrega: fila.punto_entrega || "",
-      fechaCompromiso: fila.fecha_compromiso || "",
-      fechaCreacion: fila.fecha_creacion || "",
-      estado: fila.estado || "Pendiente",
-      total: Number(fila.total || 0),
-      motivoCancelacion: fila.motivo_cancelacion || "",
-    };
-  }
+  const aPartida = (f) => ({
+    idPartida: f.id,
+    idPedido: f.id_pedido,
+    idProducto: f.id_producto,
+    cantidad: f.cantidad,
+    precioUnitario: Number(f.precio_unitario),
+    subtotal: Number(f.subtotal),
+    personalizacion: f.personalizacion ?? "",
+  });
 
-  function mapearPartida(fila) {
-    if (!fila) return null;
-    return {
-      idPartida: Number(fila.id_partida),
-      idPedido: Number(fila.id_pedido),
-      idProducto:
-        fila.id_producto !== null && fila.id_producto !== undefined
-          ? Number(fila.id_producto)
-          : null,
-      cantidad: Number(fila.cantidad || 1),
-      precioUnitario: Number(fila.precio_unitario || 0),
-      subtotal: Number(fila.subtotal || 0),
-      personalizacion: fila.personalizacion || "",
-    };
+  function fechaLocalHoy() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
 
   // ------------------------------------------------------------------
-  // API pública window.Datos
+  // Fábrica: recibe el cliente de Supabase y devuelve el objeto Datos
   // ------------------------------------------------------------------
+  function crearDatosNube(cliente) {
+    async function esperar(consulta) {
+      let respuesta;
+      try {
+        respuesta = await consulta;
+      } catch (e) {
+        throw traducirError(e);
+      }
+      if (respuesta.error) throw traducirError(respuesta.error);
+      return respuesta.data;
+    }
 
-  window.Datos = {
-    esNube: true,
-
-    async inicializarDatos() {
-      return true;
-    },
-
-    // ======================== CLIENTES ========================
-
-    async obtenerClientes() {
-      const { data, error } = await cliente
-        .from("clientes")
-        .select("*")
-        .order("id_cliente", { ascending: true });
-      lanzarSiError(error, "No se pudieron cargar los clientes.");
-      return (data || []).map(mapearCliente);
-    },
-
-    async obtenerClientePorId(idCliente) {
-      const { data, error } = await cliente
-        .from("clientes")
-        .select("*")
-        .eq("id_cliente", Number(idCliente))
-        .maybeSingle();
-      lanzarSiError(error, "No se pudo consultar el cliente.");
-      return mapearCliente(data);
-    },
-
-    async guardarCliente(datosCliente) {
-      const registro = {
-        nombre: datosCliente.nombre,
-        contacto_whatsapp: datosCliente.contactoWhatsapp,
-        metal_preferido: datosCliente.metalPreferido || "Plata 925",
-        talla: datosCliente.talla || "",
-        fecha_importante: datosCliente.fechaImportante || null,
-        notas_preferencias: datosCliente.notasPreferencias || "",
-      };
-
-      const { data, error } = await cliente
-        .from("clientes")
-        .insert(registro)
-        .select()
-        .single();
-      lanzarSiError(error, "No se pudo guardar el cliente.");
-      return mapearCliente(data);
-    },
-
-    async eliminarCliente(idCliente) {
-      const { error } = await cliente
-        .from("clientes")
-        .delete()
-        .eq("id_cliente", Number(idCliente));
-      lanzarSiError(error, "No se pudo eliminar el cliente.");
-    },
-
-    // ======================== PRODUCTOS Y FOTOS ========================
-
-    async obtenerProductos() {
-      const { data, error } = await cliente
-        .from("productos")
-        .select("*")
-        .order("id_producto", { ascending: true });
-      lanzarSiError(error, "No se pudo cargar el catálogo.");
-      return (data || []).map(mapearProducto);
-    },
-
-    async obtenerProductoPorId(idProducto) {
-      const { data, error } = await cliente
-        .from("productos")
-        .select("*")
-        .eq("id_producto", Number(idProducto))
-        .maybeSingle();
-      lanzarSiError(error, "No se pudo consultar la pieza.");
-      return mapearProducto(data);
-    },
-
-    async subirImagenProducto(archivo) {
-      if (!archivo) return "";
-      const ext = (archivo.name.split(".").pop() || "jpg")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-      const baseLimpia = archivo.name
-        .replace(/\.[^/.]+$/, "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-zA-Z0-9_-]/g, "-")
-        .slice(0, 40);
-      const ruta = `${Date.now()}-${baseLimpia || "pieza"}.${ext || "jpg"}`;
-
-      const { error: errorSubida } = await cliente.storage
-        .from(BUCKET_FOTOS)
-        .upload(ruta, archivo, {
-          cacheControl: "3600",
-          upsert: true,
-          contentType: archivo.type || "image/jpeg",
-        });
-
-      lanzarSiError(
-        errorSubida,
-        "No se pudo subir la fotografía a Supabase Storage."
+    // ---- Clientes (RF1) ----
+    async function guardarCliente(d) {
+      const x = d || {};
+      const fila = await esperar(
+        cliente
+          .from("clientes")
+          .insert({
+            nombre: x.nombre ?? "",
+            contacto_whatsapp: x.contactoWhatsapp ?? "",
+            metal_preferido: x.metalPreferido ?? "",
+            talla: x.talla ?? "",
+            fecha_importante: x.fechaImportante ? x.fechaImportante : null,
+            notas_preferencias: x.notasPreferencias ?? "",
+          })
+          .select()
+          .single()
       );
+      return aCliente(fila);
+    }
 
-      const { data } = cliente.storage.from(BUCKET_FOTOS).getPublicUrl(ruta);
-      return data && data.publicUrl ? data.publicUrl : "";
-    },
+    async function obtenerClientes() {
+      const filas = await esperar(cliente.from("clientes").select("*").order("id", { ascending: true }));
+      return (filas || []).map(aCliente);
+    }
 
-    async guardarProducto(producto) {
-      const registro = {
-        nombre_pieza: producto.nombrePieza,
-        tipo_accesorio: producto.tipoAccesorio,
-        precio: Number(producto.precio),
-        descripcion: producto.descripcion || "",
-        material_personalizable: producto.materialPersonalizable || "Plata 925",
-        imagen_url: producto.imagenUrl || "",
-      };
+    async function obtenerClientePorId(id) {
+      const fila = await esperar(cliente.from("clientes").select("*").eq("id", Number(id)).maybeSingle());
+      return fila ? aCliente(fila) : null;
+    }
 
-      const { data, error } = await cliente
-        .from("productos")
-        .insert(registro)
-        .select()
-        .single();
-      lanzarSiError(error, "No se pudo guardar la pieza en el catálogo.");
-      return mapearProducto(data);
-    },
+    async function eliminarCliente(id) {
+      const activos = await esperar(
+        cliente
+          .from("pedidos")
+          .select("id")
+          .eq("id_cliente", Number(id))
+          .in("estado", [ESTADOS.PENDIENTE, ESTADOS.EN_PROCESO])
+          .limit(1)
+      );
+      if (activos && activos.length > 0) {
+        throw new Error("No se puede eliminar este cliente porque tiene pedidos pendientes o en proceso.");
+      }
+      await esperar(cliente.from("clientes").delete().eq("id", Number(id)));
+      return true;
+    }
 
-    async actualizarProducto(producto) {
-      const cambios = {
-        nombre_pieza: producto.nombrePieza,
-        tipo_accesorio: producto.tipoAccesorio,
-        precio: Number(producto.precio),
-        descripcion: producto.descripcion || "",
-        material_personalizable: producto.materialPersonalizable || "Plata 925",
-        imagen_url: producto.imagenUrl || "",
-      };
-
-      const { data, error } = await cliente
-        .from("productos")
-        .update(cambios)
-        .eq("id_producto", Number(producto.idProducto))
-        .select()
-        .single();
-      lanzarSiError(error, "No se pudo actualizar la pieza.");
-      return mapearProducto(data);
-    },
-
-    async eliminarProducto(idProducto) {
-      const { error } = await cliente
-        .from("productos")
-        .delete()
-        .eq("id_producto", Number(idProducto));
-      lanzarSiError(error, "No se pudo eliminar la pieza.");
-    },
-
-    // ======================== PEDIDOS Y PARTIDAS ========================
-
-    async obtenerPedidos() {
-      const { data, error } = await cliente
-        .from("pedidos")
-        .select("*")
-        .order("id_pedido", { ascending: true });
-      lanzarSiError(error, "No se pudieron cargar los pedidos.");
-      return (data || []).map(mapearPedido);
-    },
-
-    async obtenerPedidoPorId(idPedido) {
-      const { data, error } = await cliente
-        .from("pedidos")
-        .select("*")
-        .eq("id_pedido", Number(idPedido))
-        .maybeSingle();
-      lanzarSiError(error, "No se pudo consultar el pedido.");
-      return mapearPedido(data);
-    },
-
-    async obtenerPartidasDePedido(idPedido) {
-      const { data, error } = await cliente
-        .from("partidas_pedido")
-        .select("*")
-        .eq("id_pedido", Number(idPedido))
-        .order("id_partida", { ascending: true });
-      lanzarSiError(error, "No se pudieron cargar las piezas del pedido.");
-      return (data || []).map(mapearPartida);
-    },
-
-    async guardarPedido(pedido, partidas) {
-      const registroPedido = {
-        id_cliente: Number(pedido.idCliente),
-        punto_entrega: pedido.puntoEntrega,
-        fecha_compromiso: pedido.fechaCompromiso,
-        fecha_creacion: pedido.fechaCreacion,
-        estado: pedido.estado || "Pendiente",
-        total: Number(pedido.total),
-        motivo_cancelacion: pedido.motivoCancelacion || "",
-      };
-
-      const { data: pedidoCreado, error: errPedido } = await cliente
-        .from("pedidos")
-        .insert(registroPedido)
-        .select()
-        .single();
-      lanzarSiError(errPedido, "No se pudo crear el pedido.");
-
-      const idNuevo = Number(pedidoCreado.id_pedido);
-      const filasPartidas = (partidas || []).map((pa) => {
-        const sub =
-          pa.subtotal !== undefined
-            ? Number(pa.subtotal)
-            : Number(pa.cantidad) * Number(pa.precioUnitario);
-        return {
-          id_pedido: idNuevo,
-          id_producto: pa.idProducto ? Number(pa.idProducto) : null,
-          cantidad: Number(pa.cantidad),
-          precio_unitario: Number(pa.precioUnitario),
-          subtotal: sub,
-          personalizacion: pa.personalizacion || "",
-        };
-      });
-
-      if (filasPartidas.length > 0) {
-        const { error: errPartidas } = await cliente
-          .from("partidas_pedido")
-          .insert(filasPartidas);
-        lanzarSiError(errPartidas, "No se pudieron guardar las partidas del pedido.");
+    // ---- Productos (RF2) + Fotografía en Storage ----
+    async function subirImagenProducto(archivo) {
+      if (!archivo) return "";
+      if (!String(archivo.type || "").startsWith("image/")) {
+        throw new Error("El archivo seleccionado debe ser una imagen (JPG, PNG o WebP).");
+      }
+      if (archivo.size > 8 * 1024 * 1024) {
+        throw new Error("La fotografía pesa más de 8 MB. Elige una imagen más ligera.");
       }
 
-      return mapearPedido(pedidoCreado);
-    },
+      const extOriginal = (archivo.name && archivo.name.split(".").pop()) || "jpg";
+      const extLimpia = extOriginal.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const ruta = "piezas/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + extLimpia;
 
-    async actualizarPedido(pedido) {
+      let subida;
+      try {
+        subida = await cliente.storage.from(BUCKET_PRODUCTOS).upload(ruta, archivo, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: archivo.type || "image/jpeg",
+        });
+      } catch (e) {
+        throw traducirError(e);
+      }
+      if (subida.error) throw traducirError(subida.error);
+
+      const { data } = cliente.storage.from(BUCKET_PRODUCTOS).getPublicUrl(ruta);
+      return (data && data.publicUrl) || "";
+    }
+
+    async function guardarProducto(d) {
+      const x = d || {};
+      const fila = await esperar(
+        cliente
+          .from("productos")
+          .insert({
+            nombre_pieza: x.nombrePieza ?? "",
+            tipo_accesorio: x.tipoAccesorio ?? "",
+            precio: Number(x.precio),
+            descripcion: x.descripcion ?? "",
+            material_personalizable: x.materialPersonalizable ?? "",
+            imagen_url: x.imagenUrl ? x.imagenUrl : null,
+          })
+          .select()
+          .single()
+      );
+      return aProducto(fila);
+    }
+
+    async function obtenerProductos() {
+      const filas = await esperar(cliente.from("productos").select("*").order("id", { ascending: true }));
+      return (filas || []).map(aProducto);
+    }
+
+    async function obtenerProductoPorId(id) {
+      const fila = await esperar(cliente.from("productos").select("*").eq("id", Number(id)).maybeSingle());
+      return fila ? aProducto(fila) : null;
+    }
+
+    async function actualizarProducto(d) {
+      const x = d || {};
       const cambios = {
-        estado: pedido.estado,
-        fecha_compromiso: pedido.fechaCompromiso,
-        punto_entrega: pedido.puntoEntrega,
-        total: Number(pedido.total),
-        motivo_cancelacion: pedido.motivoCancelacion || "",
+        nombre_pieza: x.nombrePieza ?? "",
+        tipo_accesorio: x.tipoAccesorio ?? "",
+        precio: Number(x.precio),
+        descripcion: x.descripcion ?? "",
+        material_personalizable: x.materialPersonalizable ?? "",
       };
+      if (x.imagenUrl !== undefined) {
+        cambios.imagen_url = x.imagenUrl ? x.imagenUrl : null;
+      }
 
-      const { data, error } = await cliente
-        .from("pedidos")
-        .update(cambios)
-        .eq("id_pedido", Number(pedido.idPedido))
-        .select()
-        .single();
-      lanzarSiError(error, "No se pudo actualizar el pedido.");
-      return mapearPedido(data);
-    },
+      const fila = await esperar(
+        cliente
+          .from("productos")
+          .update(cambios)
+          .eq("id", Number(x.idProducto))
+          .select()
+          .single()
+      );
+      return aProducto(fila);
+    }
 
-    // ======================== CUENTAS VITRINA (DESEOS) ========================
+    async function eliminarProducto(id) {
+      await esperar(cliente.from("productos").delete().eq("id", Number(id)));
+      return true;
+    }
 
-    async guardarCuentaVitrina(cuenta) {
-      if (!cuenta || !cuenta.identificador) return;
-      const { error } = await cliente.from("cuentas_vitrina").upsert({
-        identificador: cuenta.identificador,
-        nombre: cuenta.nombre,
-        pin: cuenta.pin,
-        deseos: Array.isArray(cuenta.deseos) ? cuenta.deseos : [],
-        carrito: Array.isArray(cuenta.carrito) ? cuenta.carrito : [],
-        actualizado_en: new Date().toISOString(),
-      });
-      lanzarSiError(error, "No se pudo sincronizar la cuenta de la vitrina.");
-    },
+    // ---- Pedidos (RF3, RF4, RF5) ----
+    async function obtenerPedidos() {
+      const filas = await esperar(cliente.from("pedidos").select("*").order("id", { ascending: true }));
+      return (filas || []).map(aPedido);
+    }
 
-    async obtenerCuentaVitrina(identificador, pin) {
-      const { data, error } = await cliente
-        .from("cuentas_vitrina")
-        .select("*")
-        .eq("identificador", identificador)
-        .eq("pin", pin)
-        .maybeSingle();
-      lanzarSiError(error, "No se pudo consultar la cuenta.");
-      return data || null;
-    },
-  };
-})();
+    async function obtenerPedidoPorId(id) {
+      const fila = await esperar(cliente.from("pedidos").select("*").eq("id", Number(id)).maybeSingle());
+      return fila ? aPedido(fila) : null;
+    }
+
+    async function obtenerPartidasDePedido(idPedido) {
+      const filas = await esperar(
+        cliente.from("partidas_pedido").select("*").eq("id_pedido", Number(idPedido)).order("id", { ascending: true })
+      );
+      return (filas || []).map(aPartida);
+    }
+
+    async function guardarPedido(datosPedido, partidas) {
+      const d = datosPedido || {};
+      const nuevoId = await esperar(
+        cliente.rpc("crear_pedido", {
+          p_pedido: {
+            id_cliente: Number(d.idCliente),
+            fecha_creacion: d.fechaCreacion ? String(d.fechaCreacion).slice(0, 10) : fechaLocalHoy(),
+            fecha_compromiso: d.fechaCompromiso,
+            estado: d.estado || ESTADOS.PENDIENTE,
+            punto_entrega: d.puntoEntrega,
+            total: Number(d.total),
+          },
+          p_partidas: (partidas || []).map((p) => ({
+            id_producto: Number(p.idProducto),
+            cantidad: Number(p.cantidad),
+            precio_unitario: Number(p.precioUnitario),
+            subtotal: Number(p.subtotal),
+            personalizacion: p.personalizacion ?? "",
+          })),
+        })
+      );
+      return obtenerPedidoPorId(nuevoId);
+    }
+
+    async function actualizarPedido(pedido, condiciones) {
+      const p = pedido || {};
+      const cambios = {};
+      if (p.estado !== undefined) cambios.estado = p.estado;
+      if (p.fechaCompromiso !== undefined) cambios.fecha_compromiso = p.fechaCompromiso;
+      if (p.motivoCancelacion !== undefined) cambios.motivo_cancelacion = p.motivoCancelacion;
+
+      let consulta = cliente.from("pedidos").update(cambios).eq("id", Number(p.idPedido));
+      if (condiciones && condiciones.estadoAnterior) {
+        consulta = consulta.eq("estado", condiciones.estadoAnterior);
+      }
+      const filas = await esperar(consulta.select());
+      if (!filas || filas.length === 0) {
+        throw new Error("El pedido ya cambió (otra persona lo modificó) o no existe. Actualiza la pantalla.");
+      }
+      return aPedido(filas[0]);
+    }
+
+    return {
+      esNube: true,
+      ESTADOS,
+      TIPOS_ACCESORIO,
+      inicializarDatos: async () => true,
+      guardarCliente, obtenerClientes, obtenerClientePorId, eliminarCliente,
+      subirImagenProducto, guardarProducto, obtenerProductos, obtenerProductoPorId, actualizarProducto, eliminarProducto,
+      guardarPedido, actualizarPedido, obtenerPedidos, obtenerPedidoPorId,
+      obtenerPartidasDePedido,
+
+      async guardarCuentaVitrina(cuenta) {
+        if (!cuenta || !cuenta.identificador) return;
+        const { error } = await cliente.from("cuentas_vitrina").upsert({
+          identificador: cuenta.identificador,
+          nombre: cuenta.nombre,
+          pin: cuenta.pin,
+          deseos: Array.isArray(cuenta.deseos) ? cuenta.deseos : [],
+          carrito: Array.isArray(cuenta.carrito) ? cuenta.carrito : [],
+          actualizado_en: new Date().toISOString(),
+        });
+        if (error) throw traducirError(error);
+      },
+
+      async obtenerCuentaVitrina(identificador, pin) {
+        const { data, error } = await cliente
+          .from("cuentas_vitrina")
+          .select("*")
+          .eq("identificador", identificador)
+          .eq("pin", pin)
+          .maybeSingle();
+        if (error) throw traducirError(error);
+        return data || null;
+      },
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // En el navegador: se activa solo si config.js trae la URL y la clave
+  // ------------------------------------------------------------------
+  const API = { crearDatosNube, traducirError };
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = API;
+  } else {
+    global.DatosNube = API;
+    const cfg = global.MOVIKA_CONFIG || {};
+    if (cfg.supabaseUrl && cfg.supabaseKey) {
+      if (global.supabase && typeof global.supabase.createClient === "function") {
+        global.clienteSupabase = global.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+        global.Datos = crearDatosNube(global.clienteSupabase);
+      } else {
+        global.Datos = null;
+        global.ERROR_NUBE = "No se pudo cargar la librería de Supabase. Revisa tu conexión a internet y recarga la página.";
+      }
+    }
+  }
+})(typeof window !== "undefined" ? window : globalThis);
