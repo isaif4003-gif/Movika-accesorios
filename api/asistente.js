@@ -237,55 +237,61 @@ function analizarConsultaRespaldo(mensaje, disponibles) {
 }
 
 async function llamarGemini(apiKey, systemInstruction, contents) {
-  const modelos = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-  let ultimoError = "";
+  const modelos = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"];
+  const errores = [];
+
+  const instruccionConFormato = systemInstruction + `
+
+FORMATO DE SALIDA OBLIGATORIO:
+Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto extra) con esta estructura exacta:
+{"respuesta": "tu respuesta aquí", "ids_recomendados": [], "derivar_duena": false, "motivo_whatsapp": ""}`;
 
   for (const modelo of modelos) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const generationConfig = {
-      temperature: 0.5,
-      maxOutputTokens: 700,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: "OBJECT",
-        properties: {
-          respuesta: { type: "STRING" },
-          ids_recomendados: { type: "ARRAY", items: { type: "INTEGER" } },
-          derivar_duena: { type: "BOOLEAN" },
-          motivo_whatsapp: { type: "STRING" }
-        },
-        required: ["respuesta", "ids_recomendados", "derivar_duena"]
-      }
-    };
-
-    if (modelo.startsWith("gemini-2.5")) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
-
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
+        systemInstruction: { parts: [{ text: instruccionConFormato }] },
         contents,
-        generationConfig
+        generationConfig: {
+          temperature: 0.45,
+          maxOutputTokens: 1200
+        }
       })
     });
 
     if (resp.ok) {
       const data = await resp.json();
-      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "")
-        .replace(/^```json\s*/i, "")
-        .replace(/```\s*$/i, "")
-        .trim();
-      if (rawText) {
-        return { parsed: JSON.parse(rawText), modelo };
+      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      if (!rawText) continue;
+
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          return { parsed: JSON.parse(jsonMatch[0]), modelo };
+        } catch (_) {}
       }
+
+      return {
+        parsed: {
+          respuesta: rawText.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/i, "").trim(),
+          ids_recomendados: [],
+          derivar_duena: false,
+          motivo_whatsapp: ""
+        },
+        modelo
+      };
     } else {
-      ultimoError = `${modelo}: HTTP ${resp.status}`;
+      let msgApi = "";
+      try {
+        const errJson = await resp.json();
+        msgApi = errJson?.error?.message || "";
+      } catch (_) {}
+      errores.push(`${modelo}: HTTP ${resp.status}${msgApi ? " (" + msgApi + ")" : ""}`);
     }
   }
-  throw new Error(ultimoError || "Sin respuesta de Gemini");
+  throw new Error(errores.join(" | ") || "Sin respuesta de Gemini");
 }
 
 module.exports = async function handler(req, res) {
