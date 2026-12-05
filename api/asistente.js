@@ -33,7 +33,12 @@ function extraerPrimeraFotoChat(raw, categoria) {
   return FOTOS_CAT_CHAT.Collar;
 }
 
+let cacheCatalogo = { datos: null, expira: 0 };
+
 async function obtenerCatalogoVivo() {
+  if (cacheCatalogo.datos && Date.now() < cacheCatalogo.expira) {
+    return cacheCatalogo.datos;
+  }
   try {
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
       headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
@@ -41,7 +46,7 @@ async function obtenerCatalogoVivo() {
     if (!resp.ok) return [];
     const rows = await resp.json();
     if (!Array.isArray(rows)) return [];
-    return rows.map((r) => ({
+    const mapeados = rows.map((r) => ({
       id: r.id,
       nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
       categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
@@ -51,6 +56,8 @@ async function obtenerCatalogoVivo() {
       stock: Number(r.stock ?? r.existencias ?? 1),
       imagen: extraerPrimeraFotoChat(r.imagen_url || r.imagenUrl || r.imagen, r.tipo_accesorio || r.tipoAccesorio || r.categoria)
     }));
+    cacheCatalogo = { datos: mapeados, expira: Date.now() + 60000 };
+    return mapeados;
   } catch (_) {
     return [];
   }
@@ -288,7 +295,8 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto extra) co
         contents,
         generationConfig: {
           temperature: 0.45,
-          maxOutputTokens: 1200
+          maxOutputTokens: 750,
+          ...(modelo.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {})
         }
       })
     });
