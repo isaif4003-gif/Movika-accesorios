@@ -296,16 +296,7 @@
           .pd-campaign-banner {
             overflow: hidden !important;
           }
-          .pd-split-media img,
-          .pd-campaign-banner img {
-            transform: scale(1.07);
-            transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease !important;
-            will-change: transform;
-          }
-          .pd-split-media.mv-visible img,
-          .pd-campaign-banner.mv-visible img {
-            transform: scale(1);
-          }
+          
           .pd-card.mv-card-activa {
             transform: translateY(-3px);
             border-color: #111111;

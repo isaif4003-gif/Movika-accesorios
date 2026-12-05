@@ -736,22 +736,35 @@
     sincronizarAlturaNavbar();
     window.addEventListener("resize", sincronizarAlturaNavbar);
 
-    // Zoom suave en cada fondo sticky del inicio
+    // Zoom y paralaje suave en cada cortina e imagen del inicio (PC y movil)
     const stages = Array.from(contenedor.querySelectorAll(".pd-stage"));
     let scrollTicking = false;
     function animarCortinasScroll() {
       scrollTicking = false;
       if (mi !== vistaActiva || vistaActual !== "inicio") return;
       const navH = navbar ? navbar.offsetHeight : 108;
+      const esMovil = window.innerWidth <= 900;
+      const vh = Math.max(1, window.innerHeight - navH);
+
       stages.forEach((st) => {
-        const bg = st.querySelector(".pd-stage-bg");
-        if (!bg) return;
         const rect = st.getBoundingClientRect();
-        const esMovil = window.innerWidth <= 900;
-        const progreso = Math.max(-0.35, Math.min(1, (rect.top - navH) / Math.max(1, window.innerHeight)));
-        const escala = 1 + Math.abs(progreso) * (esMovil ? 0.09 : 0.08);
-        const desplazaY = esMovil ? (progreso * -14).toFixed(1) : "0";
-        bg.style.transform = "translate3d(0, " + desplazaY + "px, 0) scale(" + escala.toFixed(4) + ")";
+        const progreso = Math.max(-0.6, Math.min(1, (rect.top - navH) / vh));
+
+        const bg = st.querySelector(".pd-stage-bg");
+        if (bg) {
+          const escala = esMovil ? (1.05 + Math.abs(progreso) * 0.11) : (1 + Math.max(0, progreso) * 0.08);
+          const desplazaY = esMovil ? (progreso * -26).toFixed(1) : "0";
+          bg.style.transform = "translate3d(0, " + desplazaY + "px, 0) scale(" + escala.toFixed(4) + ")";
+        }
+
+        const fotosInternas = st.querySelectorAll(".pd-split-media img, .pd-sbc-frame img");
+        fotosInternas.forEach((img) => {
+          const rectImg = img.getBoundingClientRect();
+          const progImg = Math.max(-1, Math.min(1, (rectImg.top - navH) / vh));
+          const escImg = esMovil ? (1.06 + Math.abs(progImg) * 0.09) : (1 + Math.max(0, progImg) * 0.05);
+          const yImg = esMovil ? (progImg * -18).toFixed(1) : "0";
+          img.style.transform = "translate3d(0, " + yImg + "px, 0) scale(" + escImg.toFixed(4) + ")";
+        });
       });
     }
     window.addEventListener(
@@ -764,6 +777,7 @@
       },
       { passive: true }
     );
+    window.addEventListener("touchmove", animarCortinasScroll, { passive: true });
     animarCortinasScroll();
 
     const visor = document.getElementById("visor-joya-canvas");
