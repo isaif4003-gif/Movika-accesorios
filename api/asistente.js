@@ -24,10 +24,10 @@ async function obtenerCatalogoVivo() {
   }
 }
 
-function respuestaLocalCatalogo(mensaje, disponibles) {
-  const q = String(mensaje || "").toLowerCase();
+function analizarConsultaRespaldo(mensaje, disponibles) {
+  const q = String(mensaje || "").toLowerCase().trim();
 
-  // 1. Solo derivar con la duena en casos muy especificos
+  // 1. Casos muy especificos donde se ofrece boton opcional para hablar con la duena
   if (/hablar con la duena|hablar con la dueña|con la duena|con la dueña|asesora humana|mayoreo|mi pedido|seguimiento|apartar ya|cerrar compra/.test(q)) {
     return {
       respuesta: "Cuando gustes puedes pulsar el botón de abajo para abrir el chat de WhatsApp directo con la dueña y revisar tu caso.",
@@ -37,8 +37,8 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
     };
   }
 
-  // 2. Iniciales o letras (explica primero y ofrece boton opcional)
-  if (/inicial|letra/.test(q)) {
+  // 2. Iniciales o letras
+  if (/\b(inicial|iniciales|letra|letras)\b/.test(q)) {
     const conLetra = disponibles.filter((p) => /inicial|letra/i.test(`${p.categoria} ${p.nombre} ${p.descripcion}`)).slice(0, 2);
     return {
       respuesta:
@@ -49,7 +49,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
     };
   }
 
-  // 3. Grabados o personalizacion desde cero
+  // 3. Grabados o personalizaciones desde cero
   if (/graba|grabado|personaliz|nombre en|fecha en|foto|diseno propio|diseño propio|hecho a medida/.test(q)) {
     return {
       respuesta:
@@ -59,11 +59,11 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
     };
   }
 
-  // 4. Guia detallada de tallas de anillos y medidas de collares/pulseras
+  // 4. Guia completa de tallas y medidas
   if (/talla|medida|dedo|diametro|diámetro|papel|hilo|regla|largo|centimetro|cm|milimetro|mm/.test(q)) {
     return {
       respuesta:
-        "Puedes saber tu talla de anillo de dos formas: 1) Mide con regla el diámetro interno en mm de un anillo tuyo (15.7 mm es talla 5, 16.5 mm es 6, 17.3 mm es 7, 18.1 mm es 8 y 18.9 mm es 9). 2) Rodea tu dedo con una tira de papel, marca donde cruza y mide el largo (49 mm es talla 5, 52 mm es 6, 54.5 mm es 7, 57 mm es 8). Mide al final del día y si dudas entre dos, elige la mayor. Collares miden 40 a 55 cm y pulseras 17 a 20 cm.",
+        "Puedes saber tu talla de anillo de dos formas. Primero, mide con regla el diámetro interno en milímetros de uno que te quede bien (15.7 mm es talla 5, 16.5 mm es 6, 17.3 mm es 7, 18.1 mm es 8 y 18.9 mm es 9). Segundo, rodea tu dedo con una tira de papel, marca donde cruza y mide el largo (49 mm es talla 5, 52 mm es 6, 54.5 mm es 7, 57 mm es 8). Mide al final del día y si dudas entre dos, elige la mayor. Collares miden 40 a 55 cm y pulseras 17 a 20 cm.",
       productos: disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 2),
       derivar_duena: false
     };
@@ -80,7 +80,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   }
 
   // 6. Autenticidad Plata 925 y alergias
-  if (/autentic|original|plata|925|chapa|fantasia|fantasía|alergia|mancha|verde|material|quinto|sello/.test(q)) {
+  if (/autentic|original|\bplata\b|\b925\b|chapa|fantasia|fantasía|alergia|mancha|verde|material|quinto|sello/.test(q)) {
     return {
       respuesta:
         "Todas nuestras joyas son Plata Ley 925 auténtica (92.5% plata pura con su quinto 925), no son chapa ni fantasía y son seguras para piel sensible.",
@@ -90,10 +90,10 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   }
 
   // 7. Cuidados y limpieza
-  if (/cuidado|limpi|negra|oxida|brillo|guardar|perfume|agua/.test(q)) {
+  if (/cuidado|limpi|negra|oxida|brillo|guardar|perfume|agua|bañar|banar/.test(q)) {
     return {
       respuesta:
-        "Para mantener tu Plata Ley 925 brillante evita perfume, crema o cloro directo, guárdala por separado en su bolsita cerrada y límpiala suavemente con un paño seco de microfibra.",
+        "Para mantener tu Plata Ley 925 brillante evita perfume, crema, alberca o cloro directo, guárdala por separado en su bolsita cerrada y límpiala suavemente con un paño seco de microfibra.",
       productos: [],
       derivar_duena: false
     };
@@ -109,39 +109,93 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
     };
   }
 
-  // 9. Busqueda en catalogo
-  let filtradas = [...disponibles];
-  let pidioCategoria = false;
+  // 9. Analizador inteligente de categoria, palabras clave y rango/monto de precio
+  let porCategoria = [...disponibles];
+  let nombreCategoria = "";
 
   if (/anillo/.test(q)) {
-    filtradas = filtradas.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
-    pidioCategoria = true;
+    porCategoria = porCategoria.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
+    nombreCategoria = "anillos";
   } else if (/collar|cadena|dije/.test(q)) {
-    filtradas = filtradas.filter((p) => /collar|cadena|dije/i.test(`${p.categoria} ${p.nombre}`));
-    pidioCategoria = true;
+    porCategoria = porCategoria.filter((p) => /collar|cadena|dije/i.test(`${p.categoria} ${p.nombre}`));
+    nombreCategoria = "collares";
   } else if (/arete|broquel|arracada/.test(q)) {
-    filtradas = filtradas.filter((p) => /arete|broquel|arracada/i.test(`${p.categoria} ${p.nombre}`));
-    pidioCategoria = true;
+    porCategoria = porCategoria.filter((p) => /arete|broquel|arracada/i.test(`${p.categoria} ${p.nombre}`));
+    nombreCategoria = "aretes";
   } else if (/pulsera|brazalete/.test(q)) {
-    filtradas = filtradas.filter((p) => /pulsera|brazalete/i.test(`${p.categoria} ${p.nombre}`));
-    pidioCategoria = true;
+    porCategoria = porCategoria.filter((p) => /pulsera|brazalete/i.test(`${p.categoria} ${p.nombre}`));
+    nombreCategoria = "pulseras";
   }
 
-  const matchPrecio = q.match(/(?:menos de|menor a|bajo|hasta|<)\s*\$?\s*(\d+)/);
-  const topePrecio = matchPrecio ? Number(matchPrecio[1]) : (/500|barat|econom/.test(q) ? 500 : null);
+  // Detectar precios sin falsos positivos (evita confundir 1500 con 500)
+  let minPrecio = null;
+  let maxPrecio = null;
+  let precioObjetivo = null;
 
-  if (topePrecio !== null) {
-    filtradas = filtradas.filter((p) => p.precio > 0 && p.precio <= topePrecio);
+  const mRango = q.match(/(?:entre|de)\s*\$?\s*(\d{2,5})\s*(?:y|a|-)\s*\$?\s*(\d{2,5})/);
+  const mMax = q.match(/(?:menos de|menor a|menor de|bajo|hasta|máximo|maximo|<)\s*\$?\s*(\d{2,5})/);
+  const mMin = q.match(/(?:más de|mas de|mayor a|mayor de|arriba de|desde|>)\s*\$?\s*(\d{2,5})/);
+  const mExacto = q.match(/(?:de|en|por|unos|alrededor de|aprox(?:imadamente)?)\s*\$?\s*(\d{2,5})(?!\d)/);
+
+  if (mRango) {
+    minPrecio = Math.min(Number(mRango[1]), Number(mRango[2]));
+    maxPrecio = Math.max(Number(mRango[1]), Number(mRango[2]));
+  } else if (mMax) {
+    maxPrecio = Number(mMax[1]);
+  } else if (mMin) {
+    minPrecio = Number(mMin[1]);
+  } else if (mExacto) {
+    precioObjetivo = Number(mExacto[1]);
+    minPrecio = Math.round(precioObjetivo * 0.8);
+    maxPrecio = Math.round(precioObjetivo * 1.2);
+  } else if (/\b500\b|barat|econom/.test(q)) {
+    maxPrecio = 500;
   }
 
-  filtradas.sort((a, b) => a.precio - b.precio);
+  const hayFiltroPrecio = minPrecio !== null || maxPrecio !== null;
+  let resultado = [...porCategoria];
 
-  if (filtradas.length > 0) {
+  if (minPrecio !== null) {
+    resultado = resultado.filter((p) => p.precio >= minPrecio);
+  }
+  if (maxPrecio !== null) {
+    resultado = resultado.filter((p) => p.precio > 0 && p.precio <= maxPrecio);
+  }
+
+  // Si no filtro por categoria ni precio, buscar por palabras clave en nombre/descripcion
+  if (!nombreCategoria && !hayFiltroPrecio) {
+    const palabras = q
+      .replace(/[¿?¡!.,]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !/^(tienes|tienen|busco|quiero|hola|como|para|algo|pieza|piezas|plata|precio|cuesta|cuanto|disponible|disponibles)$/.test(w));
+
+    if (palabras.length) {
+      const porTexto = resultado.filter((p) => {
+        const blob = `${p.nombre} ${p.categoria} ${p.descripcion} ${p.material}`.toLowerCase();
+        return palabras.some((w) => blob.includes(w));
+      });
+      if (porTexto.length) resultado = porTexto;
+    }
+  }
+
+  resultado.sort((a, b) => a.precio - b.precio);
+
+  if (resultado.length > 0) {
+    let texto = "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles.";
+    if (precioObjetivo !== null) {
+      texto = `Estas son las opciones disponibles cerca de $${precioObjetivo} MXN${nombreCategoria ? " en " + nombreCategoria : ""}. Toca la imagen para ver sus detalles.`;
+    } else if (minPrecio !== null && maxPrecio !== null) {
+      texto = `Estas son nuestras piezas disponibles entre $${minPrecio} y $${maxPrecio} MXN. Toca la imagen para ver sus detalles.`;
+    } else if (maxPrecio !== null) {
+      texto = `Estas son nuestras piezas disponibles por $${maxPrecio} MXN o menos. Toca la imagen para ver sus detalles.`;
+    } else if (minPrecio !== null) {
+      texto = `Estas son nuestras piezas disponibles desde $${minPrecio} MXN. Toca la imagen para ver sus detalles.`;
+    } else if (nombreCategoria) {
+      texto = `Estos son los ${nombreCategoria} disponibles en Plata Ley 925. Toca la imagen para ver sus detalles.`;
+    }
     return {
-      respuesta: topePrecio !== null
-        ? `Estas son nuestras piezas disponibles por $${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
-        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles o agrégala a tu carrito.",
-      productos: filtradas.slice(0, 3),
+      respuesta: texto,
+      productos: resultado.slice(0, 3),
       derivar_duena: false
     };
   }
@@ -155,55 +209,121 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
     };
   }
 
-  const masAccesibles = [...disponibles].sort((a, b) => a.precio - b.precio).slice(0, 2);
-  const aviso = topePrecio !== null
-    ? `Por ahora no tenemos piezas de $${topePrecio} MXN o menos disponibles, pero nuestra opción más accesible en este momento es esta.`
-    : (pidioCategoria
-        ? "Por ahora no tenemos piezas disponibles en esa categoría, pero estas son las opciones que tenemos hoy."
-        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925.");
+  // Explicar con exactitud por que no hubo coincidencia sin inventar montos equivocados
+  const rangoStr = precioObjetivo !== null
+    ? `alrededor de $${precioObjetivo} MXN`
+    : (minPrecio !== null && maxPrecio !== null
+        ? `entre $${minPrecio} y $${maxPrecio} MXN`
+        : (maxPrecio !== null
+            ? `de $${maxPrecio} MXN o menos`
+            : (minPrecio !== null ? `de $${minPrecio} MXN o más` : "")));
 
-  return { respuesta: aviso, productos: masAccesibles, derivar_duena: false };
+  let aviso = "Aquí tienes las piezas que tenemos disponibles hoy en Plata Ley 925.";
+  if (nombreCategoria && hayFiltroPrecio) {
+    aviso = porCategoria.length > 0
+      ? `En ${nombreCategoria} no tenemos opciones ${rangoStr} en este momento, pero sí contamos con estas piezas disponibles.`
+      : `Por ahora no tenemos ${nombreCategoria} ${rangoStr} en existencia, pero estas son las piezas disponibles hoy en nuestro catálogo.`;
+  } else if (nombreCategoria) {
+    aviso = `Por ahora no tenemos ${nombreCategoria} en existencia, pero estas son las piezas disponibles hoy en nuestro catálogo.`;
+  } else if (hayFiltroPrecio) {
+    aviso = `Por ahora no tenemos piezas ${rangoStr} en nuestro catálogo en vivo, pero estas son las opciones disponibles hoy.`;
+  }
+
+  const sugerencias = (porCategoria.length ? porCategoria : disponibles)
+    .sort((a, b) => a.precio - b.precio)
+    .slice(0, 2);
+
+  return { respuesta: aviso, productos: sugerencias, derivar_duena: false };
 }
 
 async function llamarGemini(apiKey, systemInstruction, contents) {
-  for (const modelo of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+  const modelos = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  let ultimoError = "";
+
+  for (const modelo of modelos) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const generationConfig = {
+      temperature: 0.5,
+      maxOutputTokens: 700,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          respuesta: { type: "STRING" },
+          ids_recomendados: { type: "ARRAY", items: { type: "INTEGER" } },
+          derivar_duena: { type: "BOOLEAN" },
+          motivo_whatsapp: { type: "STRING" }
+        },
+        required: ["respuesta", "ids_recomendados", "derivar_duena"]
+      }
+    };
+
+    if (modelo.startsWith("gemini-2.5")) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+
     const resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
-        generationConfig: {
-          temperature: 0.45,
-          maxOutputTokens: 650,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              respuesta: { type: "STRING" },
-              ids_recomendados: { type: "ARRAY", items: { type: "INTEGER" } },
-              derivar_duena: { type: "BOOLEAN" },
-              motivo_whatsapp: { type: "STRING" }
-            },
-            required: ["respuesta", "ids_recomendados", "derivar_duena"]
-          }
-        }
+        generationConfig
       })
     });
+
     if (resp.ok) {
       const data = await resp.json();
-      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}")
+      const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "")
         .replace(/^```json\s*/i, "")
         .replace(/```\s*$/i, "")
         .trim();
-      return JSON.parse(rawText);
+      if (rawText) {
+        return { parsed: JSON.parse(rawText), modelo };
+      }
+    } else {
+      ultimoError = `${modelo}: HTTP ${resp.status}`;
     }
   }
-  throw new Error("Error conectando con Gemini");
+  throw new Error(ultimoError || "Sin respuesta de Gemini");
 }
 
 module.exports = async function handler(req, res) {
+  // Endpoint rapido de diagnostico (GET /api/asistente)
+  if (req.method === "GET") {
+    const apiKey = process.env.GEMINI_API_KEY;
+    const catalogo = await obtenerCatalogoVivo();
+    const disponibles = catalogo.filter((p) => p.stock > 0);
+    if (!apiKey) {
+      return res.status(200).json({
+        ok: false,
+        tieneApiKey: false,
+        piezasDisponibles: disponibles.length,
+        mensaje: "Falta configurar GEMINI_API_KEY en las variables de entorno de Vercel."
+      });
+    }
+    try {
+      const prueba = await llamarGemini(
+        apiKey,
+        "Responde en JSON con respuesta, ids_recomendados y derivar_duena.",
+        [{ role: "user", parts: [{ text: "Di hola" }] }]
+      );
+      return res.status(200).json({
+        ok: true,
+        tieneApiKey: true,
+        modeloActivo: prueba.modelo,
+        piezasDisponibles: disponibles.length
+      });
+    } catch (err) {
+      return res.status(200).json({
+        ok: false,
+        tieneApiKey: true,
+        piezasDisponibles: disponibles.length,
+        detalleError: String(err && err.message ? err.message : err)
+      });
+    }
+  }
+
   if (req.method !== "POST") return res.status(405).json({ error: "Método no permitido" });
 
   try {
@@ -217,7 +337,7 @@ module.exports = async function handler(req, res) {
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return res.status(200).json(respuestaLocalCatalogo(mensaje, disponibles));
+      return res.status(200).json(analizarConsultaRespaldo(mensaje, disponibles));
     }
 
     const resumen = disponibles.length
@@ -229,24 +349,23 @@ module.exports = async function handler(req, res) {
           .join("\n")
       : "Catálogo en actualización.";
 
-    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería en Plata Ley 925. Tu misión es resolver TODAS las dudas posibles del cliente de forma clara, completa y amable (2 a 5 líneas) para evitar que molesten a la dueña con preguntas de rutina.
+    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería en Plata Ley 925. Analiza con atención exactamente qué pide el cliente (categoría, precio, ocasión, material, talla o duda general) y dale una respuesta hecha a la medida en 2 a 4 líneas para que no tenga que contactar a la dueña por dudas normales.
 REGLAS ESTRICTAS:
 1. NUNCA menciones la palabra "taller". Di "preparar tu pedido" o "nuestro equipo".
 2. PERSONALIZACIÓN: NO hacemos grabados (ni nombres, fechas, fotos ni diseños desde cero). Lo único personalizable son collares con iniciales o letras.
-3. GUÍA COMPLETA DE TALLAS Y MEDIDAS (explica esto cuando pregunten cómo saber su talla):
-   - Método 1 (Anillo propio): Medir con regla el diámetro interno en milímetros (de borde interior a borde interior, sin contar el grosor del aro): 15.7 mm = talla 5, 16.5 mm = talla 6, 17.3 mm = talla 7, 18.1 mm = talla 8, 18.9 mm = talla 9.
-   - Método 2 (Tira de papel o hilo): Rodear la base del dedo sin apretar (asegurando que pase por el nudillo), marcar donde se junta y medir los milímetros: 49 mm = talla 5, 52 mm = talla 6, 54.5 mm = talla 7, 57 mm = talla 8, 59.5 mm = talla 9.
-   - Tips clave: Medir al final del día (con frío los dedos se encogen), la mano dominante suele ser media talla más grande, y si estás entre dos medidas o el anillo es ancho conviene elegir la talla mayor.
-   - Collares: 40 cm (gargantilla), 45 cm (clavícula), 50 cm y 55 cm. Pulseras: 17 a 20 cm ajustables.
-4. COBERTURA: Entregas personales sin costo en puntos céntricos acordados en Cuautitlán y alrededores, y envíos ÚNICAMENTE dentro del Área Metropolitana de la CDMX y Estado de México (Edomex). Jamás menciones envíos a todo México.
-5. AUTENTICIDAD Y CUIDADOS: Plata Ley 925 auténtica (92.5% plata pura con quinto 925), hipoalergénica. Evitar perfume, crema y cloro directo, guardar en bolsita cerrada por separado y limpiar con paño seco de microfibra.
-6. COMPRA Y REGALO: Se agrega al carrito en la vitrina y se envía por WhatsApp sin crear contraseña. Toda compra incluye presentación lista para regalo y el pago se acuerda al confirmar entrega.
-7. CATÁLOGO: Usa SOLO piezas del catálogo real de abajo y pon hasta 3 IDs exactos en "ids_recomendados".
-8. DERIVAR CON LA DUEÑA ("derivar_duena": true) — MUY RESTRICTIVO:
-   - Déjalo en FALSE en el 95% de los casos (tallas, cuidados, precios, recomendaciones, dudas de envío, pagos, materiales).
-   - Ponlo en TRUE ÚNICAMENTE si el cliente pide expresamente hablar con la dueña, pregunta por una inicial/letra específica en stock, pide cotización de mayoreo o consulta el estado de un pedido ya hecho.
-   - Cuando sea TRUE, indica amablemente que puede pulsar el botón de abajo para abrir WhatsApp con la dueña cuando esté listo.
-9. Redacta limpio: usa acentos y puntos normales, pero evita puntos y coma o dos puntos al final de una frase.
+3. COHERENCIA CON EL CATÁLOGO: Revisa los precios y categorías reales del catálogo de abajo. Si el cliente pide algo que NO coincide (por ejemplo pide anillos de $1,500 y solo hay un collar de $1,500), dilo con claridad y honestidad antes de sugerir alternativas reales. Nunca inventes piezas ni precios.
+4. GUÍA DE TALLAS:
+   - Anillos con regla (diámetro interno en mm): 15.7 mm = talla 5, 16.5 mm = talla 6, 17.3 mm = talla 7, 18.1 mm = talla 8, 18.9 mm = talla 9.
+   - Anillos con tira de papel (contorno en mm): 49 mm = talla 5, 52 mm = talla 6, 54.5 mm = talla 7, 57 mm = talla 8, 59.5 mm = talla 9.
+   - Tips: medir al final del día, considerar que la mano dominante es media talla mayor y elegir la mayor si dudas entre dos. Collares: 40 a 55 cm. Pulseras: 17 a 20 cm.
+5. COBERTURA: Entregas personales sin costo en puntos céntricos acordados en Cuautitlán y alrededores, y envíos ÚNICAMENTE dentro del Área Metropolitana de la CDMX y Estado de México (Edomex). Jamás menciones envíos a todo México.
+6. AUTENTICIDAD Y CUIDADOS: Plata Ley 925 auténtica (92.5% plata pura con quinto 925), hipoalergénica. Evitar perfume, crema, alberca y cloro directo, guardar en bolsa cerrada y limpiar con paño seco de microfibra.
+7. COMPRA Y REGALO: Se agrega al carrito en la vitrina y se envía por WhatsApp sin contraseña. Toda pieza incluye presentación lista para regalo y el pago se acuerda al confirmar entrega.
+8. PRODUCTOS RECOMENDADOS: Pon hasta 3 IDs exactos del catálogo en "ids_recomendados" solo si tienen relación con la consulta.
+9. DERIVAR CON LA DUEÑA ("derivar_duena": true) — MUY RESTRICTIVO:
+   - Déjalo en FALSE en el 95% de los casos.
+   - Ponlo en TRUE ÚNICAMENTE si el cliente pide hablar con la dueña, pregunta por una inicial/letra específica, pide mayoreo o consulta el seguimiento de un pedido ya hecho.
+10. Redacta limpio: usa acentos y puntos normales, evita puntos y coma o dos puntos al final de frase.
 
 CATÁLOGO EN VIVO:
 ${resumen}`;
@@ -267,7 +386,7 @@ ${resumen}`;
     }
 
     try {
-      const resultado = await llamarGemini(apiKey, systemInstruction, contents);
+      const { parsed: resultado } = await llamarGemini(apiKey, systemInstruction, contents);
       const idsSet = new Set((resultado.ids_recomendados || []).map(Number));
       const productos = disponibles.filter((p) => idsSet.has(Number(p.id))).slice(0, 3);
       const textoLimpio = String(resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.")
@@ -281,7 +400,7 @@ ${resumen}`;
         motivo_whatsapp: String(resultado.motivo_whatsapp || mensaje)
       });
     } catch (_) {
-      return res.status(200).json(respuestaLocalCatalogo(mensaje, disponibles));
+      return res.status(200).json(analizarConsultaRespaldo(mensaje, disponibles));
     }
   } catch (_) {
     return res.status(200).json({

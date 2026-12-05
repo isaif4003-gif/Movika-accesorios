@@ -305,7 +305,7 @@
     else if (/pulsera/.test(q)) { filtradas = filtradas.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`)); pidioCategoria = true; }
 
     const matchPrecio = q.match(/(?:menos de|menor a|bajo|hasta|<)\s*\$?\s*(\d+)/);
-    const topePrecio = matchPrecio ? Number(matchPrecio[1]) : (/500|barat|econom/.test(q) ? 500 : null);
+    const topePrecio = matchPrecio ? Number(matchPrecio[1]) : (/\b500\b|barat|econom/.test(q) ? 500 : null);
 
     if (topePrecio !== null) {
       filtradas = filtradas.filter((p) => p.precio > 0 && p.precio <= topePrecio);
