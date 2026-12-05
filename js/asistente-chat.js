@@ -53,7 +53,7 @@
       .mv-chat-panel {
         position: fixed; left: 20px; bottom: 74px; z-index: 121;
         width: 365px; max-width: calc(100vw - 24px);
-        height: 510px; max-height: calc(100vh - 105px);
+        height: 515px; max-height: calc(100vh - 105px);
         background: #ffffff; border: 1px solid #e6e1d6; border-radius: 14px;
         box-shadow: 0 18px 46px rgba(28, 25, 23, 0.12);
         display: none; flex-direction: column; overflow: hidden;
@@ -122,6 +122,18 @@
       .mv-rec-btn:hover { border-color: #292524; background: #faf9f6; }
       .mv-rec-btn.primary { background: #292524; border-color: #292524; color: #ffffff; }
       .mv-rec-btn.primary:hover { background: #44403c; }
+      .mv-owner-card {
+        align-self: flex-start; max-width: 92%;
+        background: #f4fbfa; border: 1px solid #bfe3df; border-radius: 11px;
+        padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
+      }
+      .mv-owner-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        background: #292524; color: #ffffff; text-decoration: none;
+        padding: 8px 13px; border-radius: 8px; font-size: .76rem; font-weight: 600;
+        letter-spacing: .02em; transition: background-color .2s ease;
+      }
+      .mv-owner-btn:hover { background: #0e8a86; }
       .mv-chips {
         display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px;
         background: #faf9f6; border-top: 1px solid #efebe2; scrollbar-width: none;
@@ -165,14 +177,26 @@
     document.head.appendChild(style);
   }
 
-  function linkWa(pieza) {
+  function obtenerNumeroWa() {
     const btn = document.querySelector('a[href*="wa.me/"]');
-    if (!pieza && btn && btn.href) return btn.href;
     const m = btn && btn.href ? btn.href.match(/wa\.me\/(\d+)/) : null;
-    const num = m ? m[1] : WHATSAPP_FALLBACK;
+    return m ? m[1] : WHATSAPP_FALLBACK;
+  }
+
+  function linkWa(pieza) {
+    const num = obtenerNumeroWa();
     const txt = pieza
       ? `Hola Movika, me interesa la pieza "${pieza.nombre}" (${precio(pieza.precio)}) que vi con su asesor.`
       : "Hola Movika, me gustaría recibir atención para hacer un pedido de joyería.";
+    return `https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
+  }
+
+  function linkWaDuena(motivo) {
+    const num = obtenerNumeroWa();
+    const detalle = String(motivo || "").trim();
+    const txt = detalle
+      ? `Hola Movika, vengo del Asesor en la vitrina y me gustaría hablar directamente contigo sobre: "${detalle}"`
+      : "Hola Movika, vengo del Asesor en la vitrina y me gustaría recibir atención personal.";
     return `https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   }
 
@@ -217,6 +241,44 @@
   }
 
   async function respaldoClienteDesdeSupabase(pregunta) {
+    const q = String(pregunta || "").toLowerCase();
+
+    if (/duena|dueña|asesora|humano|persona|hablar con alguien|mayoreo|inicial|letra/.test(q)) {
+      return {
+        respuesta: "Claro, vamos con la dueña para que te atienda personalmente por WhatsApp.",
+        productos: [],
+        derivar_duena: true,
+        motivo_whatsapp: pregunta
+      };
+    }
+
+    if (/graba|grabado|personaliz|nombre en|fecha en/.test(q)) {
+      return {
+        respuesta:
+          "No realizamos grabados ni piezas personalizadas desde cero, pero sí contamos con opciones de collares con iniciales o letras.",
+        productos: [],
+        derivar_duena: false
+      };
+    }
+
+    if (/talla|medida|dedo|largo/.test(q)) {
+      return {
+        respuesta:
+          "Para anillos mide el diámetro interno en milímetros de uno que te quede bien (15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8). Nuestros collares van de 40 a 55 cm.",
+        productos: [],
+        derivar_duena: false
+      };
+    }
+
+    if (/envio|envío|entrega|donde|punto|cobertura|edomex|cdmx/.test(q)) {
+      return {
+        respuesta:
+          "Hacemos entregas personales sin costo en puntos acordados de la zona de Cuautitlán y alrededores, además de envíos dentro del Área Metropolitana de la CDMX y el Estado de México.",
+        productos: [],
+        derivar_duena: false
+      };
+    }
+
     const sb = window.clienteSupabase;
     if (!sb) return null;
     const { data: rows, error } = await sb.from("productos").select("*");
@@ -234,7 +296,6 @@
         imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
       }));
 
-    const q = String(pregunta || "").toLowerCase();
     let filtradas = [...disponibles];
     let pidioCategoria = false;
 
@@ -257,7 +318,8 @@
         respuesta: topePrecio !== null
           ? `Estas son nuestras piezas disponibles por $${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
           : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles o pídela por WhatsApp.",
-        productos: filtradas.slice(0, 3)
+        productos: filtradas.slice(0, 3),
+        derivar_duena: false
       };
     }
 
@@ -268,7 +330,8 @@
         : (pidioCategoria
             ? "Por ahora no tenemos piezas disponibles en esa categoría, pero estas son las opciones que tenemos hoy."
             : "Aquí tienes nuestras piezas disponibles en Plata Ley 925."),
-      productos: masAccesibles
+      productos: masAccesibles,
+      derivar_duena: false
     };
   }
 
@@ -276,7 +339,7 @@
     if (!esVitrina() || document.getElementById("mv-chat-launcher")) return;
     inyectarEstilos();
     const historial = [
-      { rol: "bot", texto: "Hola, soy tu asesor de Movika. ¿Buscas algún anillo, collar o regalo en Plata Ley 925?" }
+      { rol: "bot", texto: "Hola, soy tu asesor de Movika. Te ayudo con piezas de Plata Ley 925, tallas, cuidados o entregas en CDMX y Edomex." }
     ];
 
     const launcher = document.createElement("button");
@@ -298,17 +361,19 @@
       </div>
       <div class="mv-chat-msgs" id="mv-chat-msgs"></div>
       <div class="mv-chips" id="mv-chat-chips">
-        <button type="button" class="mv-chip" data-q="¿Qué me recomiendas para regalo por menos de $500?">🎁 Regalo &lt; $500</button>
         <button type="button" class="mv-chip" data-q="¿Qué anillos tienen disponibles?">💍 Anillos</button>
+        <button type="button" class="mv-chip" data-q="¿Tienen collares con iniciales o letras?">🔤 Iniciales</button>
         <button type="button" class="mv-chip" data-q="¿Cómo puedo saber mi talla de anillo?">📏 Mi talla</button>
         <button type="button" class="mv-chip" data-q="¿Cómo funcionan los envíos y entregas?">🚚 Entregas</button>
+        <button type="button" class="mv-chip" data-q="¿Cómo debo cuidar mi Plata Ley 925?">✨ Cuidados</button>
+        <button type="button" class="mv-chip" data-q="Quiero hablar con la dueña">💬 Con la dueña</button>
       </div>
       <form class="mv-chat-form" id="mv-chat-form">
-        <input type="text" class="mv-chat-input" id="mv-chat-input" placeholder="Pregunta por piezas, tallas o precios..." autocomplete="off" />
+        <input type="text" class="mv-chat-input" id="mv-chat-input" placeholder="Pregunta por piezas, tallas o iniciales..." autocomplete="off" />
         <button type="submit" class="mv-chat-send" id="mv-chat-send">Enviar</button>
       </form>
       <a class="mv-wa-bar" id="mv-wa-bar" href="${linkWa()}" target="_blank" rel="noopener">
-        ¿Ya elegiste? Cerrar pedido por WhatsApp →
+        Ir directo con la dueña por WhatsApp →
       </a>
     `;
 
@@ -318,11 +383,12 @@
     const sendEl = panel.querySelector("#mv-chat-send");
     const waBarEl = panel.querySelector("#mv-wa-bar");
 
-    function burbuja(rol, texto, productos) {
+    function burbuja(rol, texto, productos, opciones) {
       const div = document.createElement("div");
       div.className = "mv-msg " + (rol === "user" ? "user" : "bot");
       div.textContent = limpiarTexto(texto);
       msgsEl.appendChild(div);
+
       if (Array.isArray(productos) && productos.length) {
         const list = document.createElement("div");
         list.className = "mv-rec-list";
@@ -344,6 +410,21 @@
         });
         msgsEl.appendChild(list);
       }
+
+      if (opciones && opciones.derivarDuena) {
+        const urlDuena = linkWaDuena(opciones.motivoWhatsapp);
+        const ownerBox = document.createElement("div");
+        ownerBox.className = "mv-owner-card";
+        ownerBox.innerHTML = `
+          <span style="font-size:.77rem;color:#292524;">Atención directa por WhatsApp con el contexto de tu consulta:</span>
+          <a class="mv-owner-btn" href="${esc(urlDuena)}" target="_blank" rel="noopener">Vamos con la dueña →</a>
+        `;
+        msgsEl.appendChild(ownerBox);
+        setTimeout(() => {
+          try { window.open(urlDuena, "_blank", "noopener"); } catch (_) {}
+        }, 650);
+      }
+
       msgsEl.scrollTop = msgsEl.scrollHeight;
       return div;
     }
@@ -376,7 +457,7 @@
       inputEl.value = "";
       inputEl.disabled = true;
       sendEl.disabled = true;
-      const wait = burbuja("bot", "Revisando catálogo de Plata 925...");
+      const wait = burbuja("bot", "Revisando información de Movika...");
       try {
         let data = null;
         const resp = await fetch("/api/asistente", {
@@ -391,16 +472,21 @@
           data = await respaldoClienteDesdeSupabase(limpio);
         }
         wait.remove();
-        const txt = (data && data.respuesta) || "Con gusto te ayudo por WhatsApp.";
+        const txt = (data && data.respuesta) || "Vamos con la dueña por WhatsApp para atenderte personalmente.";
         const prods = (data && Array.isArray(data.productos)) ? data.productos : [];
-        burbuja("bot", txt, prods);
+        const derivarDuena = Boolean(data && data.derivar_duena);
+        const motivoWhatsapp = (data && data.motivo_whatsapp) || limpio;
+        burbuja("bot", txt, prods, { derivarDuena, motivoWhatsapp });
         historial.push({ rol: "bot", texto: limpiarTexto(txt) });
         waBarEl.href = linkWa();
       } catch (_) {
         const local = await respaldoClienteDesdeSupabase(limpio).catch(() => null);
         wait.remove();
-        const txt = (local && local.respuesta) || "Con gusto te ayudo por WhatsApp abajo.";
-        burbuja("bot", txt, (local && local.productos) || []);
+        const txt = (local && local.respuesta) || "Vamos con la dueña por WhatsApp para atenderte personalmente.";
+        burbuja("bot", txt, (local && local.productos) || [], {
+          derivarDuena: local ? Boolean(local.derivar_duena) : true,
+          motivoWhatsapp: limpio
+        });
       } finally {
         inputEl.disabled = false;
         sendEl.disabled = false;

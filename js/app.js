@@ -504,7 +504,7 @@
               <div class="pd-hero-grad"></div>
 
               <div class="pd-hero-info">
-                <span class="pd-hero-kicker">TALLER DE PLATERÍA · PLATA LEY 925</span>
+                <span class="pd-hero-kicker">JOYERÍA ARTESANAL · PLATA LEY 925</span>
                 <h2 class="pd-hero-title">BRILLO SERENO QUE ACOMPAÑA CADA DÍA</h2>
                 <p class="pd-hero-sub">
                   Piezas seleccionadas en Plata 925 con acabado fino. Explora cada diseño, elige tu medida y coordina tu entrega personal por WhatsApp.

@@ -253,7 +253,7 @@
         <p class="mv-pre-kicker">Pedido Vitrina · Movika</p>
         <h3 class="mv-pre-title">Datos para apartar tu pieza</h3>
         <p class="mv-pre-desc">
-          Déjanos tu nombre y WhatsApp para enviar tu lista directo a taller sin necesidad de crear contraseña.
+          Déjanos tu nombre y WhatsApp para preparar tu pedido y confirmar disponibilidad sin necesidad de crear contraseña.
         </p>
         <form id="mv-pre-form">
           <div class="mv-pre-field">
@@ -612,6 +612,13 @@
             return;
           }
           btn.disabled = true;
+          if (typeof window.__mvRegistrarClienteEliminado === "function") {
+            await window.__mvRegistrarClienteEliminado({
+              nombre: sol.nombre,
+              contacto_whatsapp: sol.contacto_whatsapp,
+              origen: "Pre-cliente vitrina"
+            });
+          }
           await window.clienteSupabase.from("solicitudes_vitrina").delete().eq("id", sol.id);
           renderizarBandejaAdmin(contenedorDestino, modoVista, true);
         });

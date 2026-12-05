@@ -27,44 +27,94 @@ async function obtenerCatalogoVivo() {
 function respuestaLocalCatalogo(mensaje, disponibles) {
   const q = String(mensaje || "").toLowerCase();
 
-  if (/talla|medida|dedo/.test(q)) {
+  // 1. Casos donde conviene pasar directo con la dueña
+  if (/duena|dueña|asesora|humano|persona|hablar con alguien|mayoreo|apartar|ya quiero comprar|cerrar pedido|mi pedido|seguimiento|cambio|devolucion|devolución|inicial|letra/.test(q)) {
+    const esLetra = /inicial|letra/.test(q);
     return {
-      respuesta:
-        "Para conocer tu talla de anillo, mide el diámetro interno en milímetros de uno que ya te quede bien. Como referencia, 15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8.",
-      productos: disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 3)
+      respuesta: esLetra
+        ? "Con gusto te ayudamos con piezas o collares con iniciales. Vamos con la dueña para que te confirme las letras disponibles y prepare tu pedido por WhatsApp."
+        : "Claro, vamos con la dueña para que te atienda personalmente por WhatsApp con tu consulta.",
+      productos: [],
+      derivar_duena: true,
+      motivo_whatsapp: mensaje
     };
   }
 
-  if (/envio|entrega|donde|punto|llega/.test(q)) {
+  // 2. Grabados o personalizaciones especiales (aclaracion clara)
+  if (/graba|grabado|personaliz|nombre en|fecha en|foto|diseno propio|diseño propio|hecho a medida/.test(q)) {
+    return {
+      respuesta:
+        "No realizamos grabados ni piezas personalizadas desde cero, pero sí contamos con opciones de collares con iniciales o letras. Si buscas una letra en especial, te paso con la dueña.",
+      productos: disponibles.filter((p) => /collar|letra|inicial/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 2),
+      derivar_duena: false
+    };
+  }
+
+  // 3. Tallas y medidas (anillos, collares, pulseras)
+  if (/talla|medida|dedo|largo|centimetro|cm|milimetro|mm/.test(q)) {
+    return {
+      respuesta:
+        "Para anillos mide el diámetro interno en milímetros de uno que te quede bien (15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8). Nuestros collares van de 40 a 55 cm y las pulseras de 17 a 20 cm.",
+      productos: disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 2),
+      derivar_duena: false
+    };
+  }
+
+  // 4. Cobertura de entregas y envios
+  if (/envio|envío|entrega|donde|punto|llega|cobertura|zona|edomex|cdmx/.test(q)) {
     return {
       respuesta:
         "Hacemos entregas personales sin costo en puntos céntricos acordados en la zona de Cuautitlán y alrededores, además de envíos dentro del Área Metropolitana de la CDMX y el Estado de México.",
-      productos: []
+      productos: [],
+      derivar_duena: false
     };
   }
 
-  if (/cuidado|limpi|negra|oxida/.test(q)) {
+  // 5. Autenticidad Plata 925 y alergias
+  if (/autentic|original|plata|925|chapa|fantasia|fantasía|alergia|mancha|verde|material/.test(q)) {
     return {
       respuesta:
-        "Para conservar el brillo de tu Plata Ley 925, evita aplicar perfume o cloro directamente sobre la pieza, guárdala en su bolsita cerrada y límpiala suavemente con un paño seco de microfibra.",
-      productos: []
+        "Todas nuestras piezas son de Plata Ley 925 auténtica (92.5% plata fina), no son chapa ni fantasía y son ideales para piel sensible. Cada pedido se prepara revisando su acabado antes de entregarse.",
+      productos: [],
+      derivar_duena: false
     };
   }
 
+  // 6. Cuidados y limpieza
+  if (/cuidado|limpi|negra|oxida|brillo|guardar|perfume|agua/.test(q)) {
+    return {
+      respuesta:
+        "Para conservar el brillo de tu Plata Ley 925, evita aplicar perfume o cloro directamente sobre la pieza, guárdala en su bolsita cerrada por separado y límpiala suavemente con un paño seco de microfibra.",
+      productos: [],
+      derivar_duena: false
+    };
+  }
+
+  // 7. Como comprar, pagos y empaque de regalo
+  if (/como compro|cómo compro|pago|transferencia|efectivo|regalo|caja|bolsa|envoltura|tarjeta/.test(q)) {
+    return {
+      respuesta:
+        "Solo agrega tus piezas al carrito en la vitrina y pulsa confirmar por WhatsApp sin crear contraseña. Todas las joyas se entregan listas para regalo y al confirmar coordinamos el pago y punto de entrega.",
+      productos: [],
+      derivar_duena: false
+    };
+  }
+
+  // 8. Busqueda en catalogo por categoria y presupuesto
   let filtradas = [...disponibles];
   let pidioCategoria = false;
 
   if (/anillo/.test(q)) {
     filtradas = filtradas.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
     pidioCategoria = true;
-  } else if (/collar/.test(q)) {
-    filtradas = filtradas.filter((p) => /collar/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/collar|cadena|dije/.test(q)) {
+    filtradas = filtradas.filter((p) => /collar|cadena|dije/i.test(`${p.categoria} ${p.nombre}`));
     pidioCategoria = true;
-  } else if (/arete/.test(q)) {
-    filtradas = filtradas.filter((p) => /arete/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/arete|broquel|arracada/.test(q)) {
+    filtradas = filtradas.filter((p) => /arete|broquel|arracada/i.test(`${p.categoria} ${p.nombre}`));
     pidioCategoria = true;
-  } else if (/pulsera/.test(q)) {
-    filtradas = filtradas.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`));
+  } else if (/pulsera|brazalete/.test(q)) {
+    filtradas = filtradas.filter((p) => /pulsera|brazalete/i.test(`${p.categoria} ${p.nombre}`));
     pidioCategoria = true;
   }
 
@@ -80,27 +130,30 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (filtradas.length > 0) {
     return {
       respuesta: topePrecio !== null
-        ? `Estas son nuestras piezas disponibles por ${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
+        ? `Estas son nuestras piezas disponibles por $${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
         : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles o pídela por WhatsApp.",
-      productos: filtradas.slice(0, 3)
+      productos: filtradas.slice(0, 3),
+      derivar_duena: false
     };
   }
 
   if (!disponibles.length) {
     return {
-      respuesta: "Nuestro catálogo en Plata Ley 925 se está actualizando. Escríbenos por WhatsApp para mostrarte las piezas disponibles al momento.",
-      productos: []
+      respuesta: "Nuestro catálogo se está actualizando en este momento. Vamos con la dueña por WhatsApp para mostrarte las piezas disponibles al instante.",
+      productos: [],
+      derivar_duena: true,
+      motivo_whatsapp: mensaje
     };
   }
 
   const masAccesibles = [...disponibles].sort((a, b) => a.precio - b.precio).slice(0, 2);
   const aviso = topePrecio !== null
-    ? `Por ahora no tenemos piezas de ${topePrecio} MXN o menos disponibles, pero nuestra opción más accesible en este momento es esta.`
+    ? `Por ahora no tenemos piezas de $${topePrecio} MXN o menos disponibles, pero nuestra opción más accesible en este momento es esta.`
     : (pidioCategoria
         ? "Por ahora no tenemos piezas disponibles en esa categoría, pero estas son las opciones que tenemos hoy."
         : "Aquí tienes nuestras piezas disponibles en Plata Ley 925.");
 
-  return { respuesta: aviso, productos: masAccesibles };
+  return { respuesta: aviso, productos: masAccesibles, derivar_duena: false };
 }
 
 async function llamarGemini(apiKey, systemInstruction, contents) {
@@ -113,16 +166,18 @@ async function llamarGemini(apiKey, systemInstruction, contents) {
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
         generationConfig: {
-          temperature: 0.55,
-          maxOutputTokens: 550,
+          temperature: 0.5,
+          maxOutputTokens: 600,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
             properties: {
               respuesta: { type: "STRING" },
-              ids_recomendados: { type: "ARRAY", items: { type: "INTEGER" } }
+              ids_recomendados: { type: "ARRAY", items: { type: "INTEGER" } },
+              derivar_duena: { type: "BOOLEAN" },
+              motivo_whatsapp: { type: "STRING" }
             },
-            required: ["respuesta", "ids_recomendados"]
+            required: ["respuesta", "ids_recomendados", "derivar_duena"]
           }
         }
       })
@@ -165,14 +220,17 @@ module.exports = async function handler(req, res) {
           .join("\n")
       : "Catálogo en actualización.";
 
-    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería artesanal en Plata Ley 925. Responde con calidez, naturalidad y brevedad en 2 o 3 líneas. Usa acentos y puntos finales normales, pero evita puntos y coma, dos puntos al final de una frase, viñetas o signos innecesarios.
-REGLAS:
-1. Usa SOLO piezas del catálogo real de abajo. Nunca inventes precios ni productos.
-2. Si recomiendas piezas, pon hasta 3 IDs exactos en "ids_recomendados" (si no, deja []).
-3. Cobertura de entregas y envíos: ÚNICAMENTE Área Metropolitana de la CDMX y Estado de México (Edomex). Nunca menciones envíos a todo México ni fuera de CDMX y Edomex.
-4. Regalos: cada pieza se prepara lista para regalo; detalles de empaque se confirman por WhatsApp.
-5. Cuidados Plata 925: evitar perfumes/cloro directos y guardar en bolsa cerrada.
-6. Talla de anillo: medir diámetro interno en mm de un anillo propio o contorno del dedo con tira de papel.
+    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería en Plata Ley 925. Tu objetivo es resolver la mayor cantidad de dudas posibles con calidez, claridad y brevedad (2 a 4 líneas) para que solo contacten a la dueña cuando sea realmente necesario.
+REGLAS ESTRICTAS:
+1. NUNCA menciones la palabra "taller". Di "preparar tu pedido" o "nuestro equipo".
+2. PERSONALIZACIÓN: NO hacemos grabados (ni nombres, fechas, fotos ni diseños desde cero). Lo único personalizable son collares o piezas con iniciales o letras.
+3. COBERTURA: Entregas personales sin costo en puntos céntricos acordados (zona Cuautitlán y alrededores) y envíos ÚNICAMENTE dentro del Área Metropolitana de la CDMX y Estado de México (Edomex). Jamás menciones envíos a todo México.
+4. AUTENTICIDAD Y CUIDADOS: Plata Ley 925 auténtica (92.5% plata pura), hipoalergénica. Evitar perfumes y cloro directos, guardar en bolsa cerrada y limpiar con paño seco de microfibra.
+5. TALLAS Y MEDIDAS: Anillos talla 5 (15.7 mm), 6 (16.5 mm), 7 (17.3 mm), 8 (18.1 mm), 9 (18.9 mm). Collares de 40 a 55 cm y pulseras de 17 a 20 cm.
+6. COMPRA Y REGALO: Se agrega al carrito en la vitrina y se envía por WhatsApp sin crear contraseña. Toda compra incluye presentación lista para regalo.
+7. CATÁLOGO: Usa SOLO piezas del catálogo real de abajo y pon hasta 3 IDs exactos en "ids_recomendados".
+8. DERIVAR CON LA DUEÑA ("derivar_duena": true): Actívalo ÚNICAMENTE cuando el cliente pida hablar con la dueña, quiera encargar un collar con inicial/letra específica, pida mayoreo, tenga dudas de un pedido ya realizado o quiera cerrar compra directamente. En ese caso di algo como "¡Claro! Vamos con la dueña para que te atienda personalmente por WhatsApp." y resume su solicitud en "motivo_whatsapp".
+9. Redacta limpio: usa acentos y puntos normales, pero evita puntos y coma, dos puntos al final de frase o signos innecesarios.
 
 CATÁLOGO EN VIVO:
 ${resumen}`;
@@ -196,18 +254,25 @@ ${resumen}`;
       const resultado = await llamarGemini(apiKey, systemInstruction, contents);
       const idsSet = new Set((resultado.ids_recomendados || []).map(Number));
       const productos = disponibles.filter((p) => idsSet.has(Number(p.id))).slice(0, 3);
+      const textoLimpio = String(resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.")
+        .replace(/;\s*/g, ", ")
+        .replace(/:\s*$/g, ".");
 
       return res.status(200).json({
-        respuesta: String(resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.").replace(/;\s*/g, ", ").replace(/:\s*$/g, "."),
-        productos
+        respuesta: textoLimpio,
+        productos,
+        derivar_duena: Boolean(resultado.derivar_duena),
+        motivo_whatsapp: String(resultado.motivo_whatsapp || mensaje)
       });
     } catch (_) {
       return res.status(200).json(respuestaLocalCatalogo(mensaje, disponibles));
     }
   } catch (_) {
     return res.status(200).json({
-      respuesta: "Con gusto te ayudo a elegir tu pieza en Plata Ley 925. Escríbenos directo por WhatsApp para mostrarte las piezas disponibles al momento.",
-      productos: []
+      respuesta: "Vamos con la dueña por WhatsApp para atenderte personalmente con lo que buscas.",
+      productos: [],
+      derivar_duena: true,
+      motivo_whatsapp: ""
     });
   }
 };
