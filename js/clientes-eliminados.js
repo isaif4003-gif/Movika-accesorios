@@ -48,6 +48,36 @@
 
   window.__mvRegistrarClienteEliminado = registrarClienteEliminado;
 
+  async function borrarRegistroDefinitivo(item) {
+    const locales = leerLocal().filter(
+      (x) => !(x.nombre === item.nombre && x.eliminado_en === item.eliminado_en)
+    );
+    guardarLocal(locales);
+
+    if (window.clienteSupabase) {
+      try {
+        if (item.id) {
+          await window.clienteSupabase.from("clientes_eliminados").delete().eq("id", item.id);
+        } else {
+          await window.clienteSupabase
+            .from("clientes_eliminados")
+            .delete()
+            .eq("nombre", item.nombre)
+            .eq("eliminado_en", item.eliminado_en);
+        }
+      } catch (_) {}
+    }
+  }
+
+  async function vaciarHistorialDefinitivo() {
+    guardarLocal([]);
+    if (window.clienteSupabase) {
+      try {
+        await window.clienteSupabase.from("clientes_eliminados").delete().neq("id", 0);
+      } catch (_) {}
+    }
+  }
+
   function envolverEliminarEnDatos() {
     if (!window.Datos || typeof window.Datos.eliminarCliente !== "function" || window.Datos.__mvWrappedDelete) {
       return;
@@ -111,6 +141,9 @@
     const contenedor = inputNombre.closest("main, .contenido, #app, body") || inputNombre.parentElement;
     if (!contenedor) return;
 
+    const listaAbiertaPreviamente =
+      document.getElementById("mv-lista-eliminados")?.style.display === "block";
+
     let panel = document.getElementById("mv-clientes-eliminados-box");
     if (!panel) {
       panel = document.createElement("section");
@@ -134,46 +167,87 @@
         </div>
         ${
           lista.length > 0
-            ? `<button type="button" id="mv-toggle-eliminados" class="boton boton-chico">Ver lista</button>`
+            ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="mv-toggle-eliminados" class="boton boton-chico">${listaAbiertaPreviamente ? "Ocultar lista" : "Ver lista"}</button>
+                <button type="button" id="mv-vaciar-eliminados" class="boton boton-chico" style="color:#b91c1c;border-color:#fca5a5;">Vaciar historial</button>
+              </div>`
             : ""
         }
       </div>
       ${
         lista.length === 0
           ? `<p style="font-size:.82rem;color:#737373;margin:8px 0 0;">Aún no has eliminado ningún cliente o pre-cliente.</p>`
-          : `<div id="mv-lista-eliminados" style="display:none;margin-top:12px;border-top:1px solid #f0f0f0;padding-top:10px;">
-              ${lista
-                .map((it) => {
-                  const fecha = it.eliminado_en
-                    ? new Date(it.eliminado_en).toLocaleDateString("es-MX", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric"
-                      })
-                    : "";
-                  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid #f5f5f5;font-size:.82rem;">
-                    <div>
-                      <strong style="color:#111111;">${esc(it.nombre)}</strong>
-                      ${it.contacto_whatsapp ? `<span style="color:#525252;margin-left:8px;">(${esc(it.contacto_whatsapp)})</span>` : ""}
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;font-size:.74rem;color:#737373;">
-                      <span style="background:#faf9f6;border:1px solid #e5e5e5;padding:1px 7px;border-radius:4px;">${esc(it.origen || "Eliminado")}</span>
-                      <span>${esc(fecha)}</span>
-                    </div>
-                  </div>`;
-                })
-                .join("")}
-            </div>`
+          : `<div id="mv-lista-eliminados" style="display:${listaAbiertaPreviamente ? "block" : "none"};margin-top:12px;border-top:1px solid #f0f0f0;padding-top:10px;"></div>`
       }
     `;
 
     const toggleBtn = panel.querySelector("#mv-toggle-eliminados");
+    const vaciarBtn = panel.querySelector("#mv-vaciar-eliminados");
     const listDiv = panel.querySelector("#mv-lista-eliminados");
+
     if (toggleBtn && listDiv) {
       toggleBtn.addEventListener("click", () => {
         const abierto = listDiv.style.display !== "none";
         listDiv.style.display = abierto ? "none" : "block";
         toggleBtn.textContent = abierto ? "Ver lista" : "Ocultar lista";
+      });
+    }
+
+    if (vaciarBtn) {
+      vaciarBtn.addEventListener("click", async () => {
+        const ok = await window.mvConfirm({
+          titulo: "Vaciar historial definitivamente",
+          mensaje: "Se borrarán de forma permanente todos los registros del historial de clientes eliminados.",
+          textoConfirmar: "Vaciar historial",
+          peligroso: true
+        });
+        if (!ok) return;
+        await vaciarHistorialDefinitivo();
+        window.mvToast("Historial de eliminados vaciado.");
+        renderizarHistorialEliminados();
+      });
+    }
+
+    if (listDiv) {
+      lista.forEach((it) => {
+        const fecha = it.eliminado_en
+          ? new Date(it.eliminado_en).toLocaleDateString("es-MX", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric"
+            })
+          : "";
+        const fila = document.createElement("div");
+        fila.style.cssText =
+          "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid #f5f5f5;font-size:.82rem;";
+        fila.innerHTML = `
+          <div>
+            <strong style="color:#111111;">${esc(it.nombre)}</strong>
+            ${it.contacto_whatsapp ? `<span style="color:#525252;margin-left:8px;">(${esc(it.contacto_whatsapp)})</span>` : ""}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:.74rem;color:#737373;">
+            <span style="background:#faf9f6;border:1px solid #e5e5e5;padding:1px 7px;border-radius:4px;">${esc(it.origen || "Eliminado")}</span>
+            <span>${esc(fecha)}</span>
+            <button type="button" class="mv-del-def-btn" style="padding:3px 9px;border-radius:6px;border:1px solid #fca5a5;background:#fff;color:#b91c1c;font-size:.72rem;font-weight:600;cursor:pointer;">
+              Borrar definitivo
+            </button>
+          </div>
+        `;
+
+        fila.querySelector(".mv-del-def-btn").addEventListener("click", async () => {
+          const ok = await window.mvConfirm({
+            titulo: "Borrar definitivamente",
+            mensaje: `¿Deseas eliminar definitivamente a "${it.nombre}" del historial? Esta acción no se puede deshacer.`,
+            textoConfirmar: "Borrar definitivo",
+            peligroso: true
+          });
+          if (!ok) return;
+          await borrarRegistroDefinitivo(it);
+          window.mvToast(`"${it.nombre}" se eliminó definitivamente del historial.`);
+          renderizarHistorialEliminados();
+        });
+
+        listDiv.appendChild(fila);
       });
     }
   }

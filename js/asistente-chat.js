@@ -243,9 +243,9 @@
   async function respaldoClienteDesdeSupabase(pregunta) {
     const q = String(pregunta || "").toLowerCase();
 
-    if (/duena|dueña|asesora|humano|persona|hablar con alguien|mayoreo|inicial|letra/.test(q)) {
+    if (/duena|dueña|asesora|humano|persona|hablar con la duena|hablar con la dueña|con la duena|con la dueña|mayoreo|mi pedido|seguimiento|inicial|letra/.test(q)) {
       return {
-        respuesta: "Claro, vamos con la dueña para que te atienda personalmente por WhatsApp.",
+        respuesta: "Cuando gustes puedes pulsar el botón de abajo para abrir el chat de WhatsApp directo con la dueña.",
         productos: [],
         derivar_duena: true,
         motivo_whatsapp: pregunta
@@ -264,7 +264,7 @@
     if (/talla|medida|dedo|largo/.test(q)) {
       return {
         respuesta:
-          "Para anillos mide el diámetro interno en milímetros de uno que te quede bien (15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8). Nuestros collares van de 40 a 55 cm.",
+          "Puedes saber tu talla de anillo de dos formas: 1) Mide con regla el diámetro interno en mm de un anillo tuyo (15.7 mm es talla 5, 16.5 mm es 6, 17.3 mm es 7, 18.1 mm es 8 y 18.9 mm es 9). 2) Rodea tu dedo con una tira de papel, marca donde cruza y mide el largo (49 mm es talla 5, 52 mm es 6, 54.5 mm es 7, 57 mm es 8). Mide al final del día y si dudas entre dos, elige la mayor. Collares miden 40 a 55 cm y pulseras 17 a 20 cm.",
         productos: [],
         derivar_duena: false
       };
@@ -420,9 +420,7 @@
           <a class="mv-owner-btn" href="${esc(urlDuena)}" target="_blank" rel="noopener">Vamos con la dueña →</a>
         `;
         msgsEl.appendChild(ownerBox);
-        setTimeout(() => {
-          try { window.open(urlDuena, "_blank", "noopener"); } catch (_) {}
-        }, 650);
+        
       }
 
       msgsEl.scrollTop = msgsEl.scrollHeight;

@@ -605,12 +605,13 @@
 
         card.querySelector("[data-borrar]").addEventListener("click", async (ev) => {
           const btn = ev.currentTarget;
-          if (!btn.dataset.seguro) {
-            btn.dataset.seguro = "1";
-            btn.textContent = "¿Confirmar?";
-            setTimeout(() => { delete btn.dataset.seguro; btn.textContent = "Borrar"; }, 3000);
-            return;
-          }
+          const seguro = await window.mvConfirm({
+            titulo: "Descartar pre-cliente",
+            mensaje: `¿Deseas eliminar la solicitud de "${sol.nombre}"? Quedará guardada en el historial de eliminados.`,
+            textoConfirmar: "Eliminar",
+            peligroso: true
+          });
+          if (!seguro) return;
           btn.disabled = true;
           if (typeof window.__mvRegistrarClienteEliminado === "function") {
             await window.__mvRegistrarClienteEliminado({

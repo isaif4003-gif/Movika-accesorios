@@ -2282,7 +2282,7 @@
           return;
         }
 
-        if (!window.confirm("¿Seguro que quieres eliminar este cliente? Sus pedidos entregados se conservarán en el historial.")) {
+        if (!(await window.mvConfirm("¿Seguro que quieres eliminar este cliente? Sus pedidos entregados se conservarán en el historial."))) {
           btn.disabled = false;
           return;
         }
@@ -2604,7 +2604,7 @@
       const btnEliminar = evento.target.closest("button[data-eliminar-producto]");
       if (btnEliminar) {
         const id = Number(btnEliminar.getAttribute("data-eliminar-producto"));
-        if (!window.confirm("¿Seguro que quieres eliminar esta pieza del catálogo? Los pedidos anteriores conservarán sus montos.")) return;
+        if (!(await window.mvConfirm("¿Seguro que quieres eliminar esta pieza del catálogo? Los pedidos anteriores conservarán sus montos."))) return;
 
         btnEliminar.disabled = true;
         try {
