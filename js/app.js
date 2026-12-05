@@ -741,15 +741,17 @@
     let scrollTicking = false;
     function animarCortinasScroll() {
       scrollTicking = false;
-      if (mi !== vistaActiva || vistaActual !== "inicio" || window.innerWidth <= 900) return;
+      if (mi !== vistaActiva || vistaActual !== "inicio") return;
       const navH = navbar ? navbar.offsetHeight : 108;
       stages.forEach((st) => {
         const bg = st.querySelector(".pd-stage-bg");
         if (!bg) return;
         const rect = st.getBoundingClientRect();
-        const progreso = Math.max(0, Math.min(1, (rect.top - navH) / Math.max(1, window.innerHeight)));
-        const escala = 1 + progreso * 0.08;
-        bg.style.transform = "scale(" + escala.toFixed(4) + ")";
+        const esMovil = window.innerWidth <= 900;
+        const progreso = Math.max(-0.35, Math.min(1, (rect.top - navH) / Math.max(1, window.innerHeight)));
+        const escala = 1 + Math.abs(progreso) * (esMovil ? 0.09 : 0.08);
+        const desplazaY = esMovil ? (progreso * -14).toFixed(1) : "0";
+        bg.style.transform = "translate3d(0, " + desplazaY + "px, 0) scale(" + escala.toFixed(4) + ")";
       });
     }
     window.addEventListener(

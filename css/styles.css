@@ -2671,7 +2671,8 @@ body.modo-vitrina .contenido {
     transform: none !important;
   }
   .pd-stage-bg {
-    transform: none !important;
+    will-change: transform;
+    transition: transform 180ms ease-out;
   }
   .pd-hero {
     min-height: 460px !important;
