@@ -38,7 +38,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (/envio|entrega|donde|punto|llega/.test(q)) {
     return {
       respuesta:
-        "Hacemos entregas personales sin costo en puntos céntricos acordados (zona Cuautitlán y alrededores) y envíos seguros a todo México. Al elegir tu pieza, coordinamos fecha y punto exacto por WhatsApp.",
+        "Hacemos entregas personales sin costo en puntos céntricos acordados (zona Cuautitlán y alrededores) y envíos únicamente dentro del Área Metropolitana de la CDMX y Estado de México (Edomex). Al elegir tu pieza, coordinamos fecha y punto exacto por WhatsApp.",
       productos: []
     };
   }
@@ -144,7 +144,7 @@ module.exports = async function handler(req, res) {
 REGLAS:
 1. Usa SOLO piezas del catálogo real de abajo. Nunca inventes precios ni productos.
 2. Si recomiendas piezas, pon hasta 3 IDs exactos en "ids_recomendados" (si no, deja []).
-3. Entregas y envíos: se coordinan por WhatsApp al confirmar el pedido.
+3. Cobertura de entregas y envíos: ÚNICAMENTE Área Metropolitana de la CDMX y Estado de México (Edomex). Nunca menciones envíos a todo México ni fuera de CDMX y Edomex.
 4. Regalos: cada pieza se prepara lista para regalo; detalles de empaque se confirman por WhatsApp.
 5. Cuidados Plata 925: evitar perfumes/cloro directos y guardar en bolsa cerrada.
 6. Talla de anillo: medir diámetro interno en mm de un anillo propio o contorno del dedo con tira de papel.

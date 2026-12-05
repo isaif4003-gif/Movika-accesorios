@@ -41,7 +41,7 @@
       titulo: "Puntos de Entrega y Envíos",
       html: `
         <p style="margin:0 0 10px;color:#44403c;"><strong>Entregas personales sin costo:</strong> Coordinamos día y horario directamente por WhatsApp en puntos céntricos acordados (zona Cuautitlán y alrededores).</p>
-        <p style="margin:0;color:#44403c;"><strong>Envíos nacionales:</strong> Enviamos tu pedido protegido y listo para regalo a cualquier parte de México. Confirma tu código postal al cerrar tu carrito.</p>`
+        <p style="margin:0;color:#44403c;"><strong>Cobertura de envíos:</strong> Realizamos entregas y envíos exclusivamente dentro del <strong>Área Metropolitana de la CDMX y Estado de México (Edomex)</strong>. Confirma tu zona al cerrar tu carrito por WhatsApp.</p>`
     }
   };
 
