@@ -1,6 +1,38 @@
 const SUPABASE_URL = "https://jciqkpdbsmypbdabqlej.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaXFrcGRic215cGJkYWJxbGVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTQ0MDIsImV4cCI6MjExMTgzMDQwMn0.Op-dhdEJ7FfR8vRcwuadnVLfBsN__TUCidsr1bpztgU";
 
+const FOTOS_CAT_CHAT = {
+  Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
+  Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80",
+  Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=80",
+  Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=80"
+};
+
+function extraerPrimeraFotoChat(raw, categoria) {
+  const val = String(raw || "").trim();
+  if (val) {
+    if (val.startsWith("[")) {
+      try {
+        const arr = JSON.parse(val);
+        if (Array.isArray(arr) && arr.length) {
+          const primera = String(arr[0] || "").trim();
+          if (primera) return primera;
+        }
+      } catch (_) {}
+    }
+    const primera = val.split(/[\n,|]+/)[0].trim();
+    if (primera && (/^https?:\/\//i.test(primera) || primera.startsWith("data:image/"))) {
+      return primera;
+    }
+  }
+  const cat = String(categoria || "").toLowerCase();
+  if (cat.includes("anillo")) return FOTOS_CAT_CHAT.Anillo;
+  if (cat.includes("collar")) return FOTOS_CAT_CHAT.Collar;
+  if (cat.includes("arete")) return FOTOS_CAT_CHAT.Aretes;
+  if (cat.includes("pulsera")) return FOTOS_CAT_CHAT.Pulsera;
+  return FOTOS_CAT_CHAT.Collar;
+}
+
 async function obtenerCatalogoVivo() {
   try {
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/productos?select=*`, {
@@ -17,7 +49,7 @@ async function obtenerCatalogoVivo() {
       material: r.material_personalizable || r.materialPersonalizable || r.material || "Plata Ley 925",
       descripcion: r.descripcion || "",
       stock: Number(r.stock ?? r.existencias ?? 1),
-      imagen: r.imagen_url || r.imagenUrl || r.imagen || ""
+      imagen: extraerPrimeraFotoChat(r.imagen_url || r.imagenUrl || r.imagen, r.tipo_accesorio || r.tipoAccesorio || r.categoria)
     }));
   } catch (_) {
     return [];

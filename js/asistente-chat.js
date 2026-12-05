@@ -2,6 +2,38 @@
   const WHATSAPP_FALLBACK = "525531190259";
   const IMG_FALLBACK = "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80";
 
+  const FOTOS_CAT_CHAT = {
+  Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
+  Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80",
+  Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=80",
+  Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=80"
+};
+
+function extraerPrimeraFotoChat(raw, categoria) {
+  const val = String(raw || "").trim();
+  if (val) {
+    if (val.startsWith("[")) {
+      try {
+        const arr = JSON.parse(val);
+        if (Array.isArray(arr) && arr.length) {
+          const primera = String(arr[0] || "").trim();
+          if (primera) return primera;
+        }
+      } catch (_) {}
+    }
+    const primera = val.split(/[\n,|]+/)[0].trim();
+    if (primera && (/^https?:\/\//i.test(primera) || primera.startsWith("data:image/"))) {
+      return primera;
+    }
+  }
+  const cat = String(categoria || "").toLowerCase();
+  if (cat.includes("anillo")) return FOTOS_CAT_CHAT.Anillo;
+  if (cat.includes("collar")) return FOTOS_CAT_CHAT.Collar;
+  if (cat.includes("arete")) return FOTOS_CAT_CHAT.Aretes;
+  if (cat.includes("pulsera")) return FOTOS_CAT_CHAT.Pulsera;
+  return FOTOS_CAT_CHAT.Collar;
+}
+
   function esVitrina() {
     return new URLSearchParams(window.location.search).has("vitrina") ||
       Boolean(document.body && document.body.classList.contains("modo-vitrina"));
@@ -293,7 +325,7 @@
         precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
         material: r.material_personalizable || r.materialPersonalizable || "Plata Ley 925",
         descripcion: r.descripcion || "",
-        imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
+        imagen: extraerPrimeraFotoChat(r.imagen_url || r.imagenUrl || r.imagen, r.tipo_accesorio || r.tipoAccesorio || r.categoria)
       }));
 
     let filtradas = [...disponibles];
@@ -397,7 +429,7 @@
           const card = document.createElement("div");
           card.className = "mv-rec-card";
           card.innerHTML = `
-            <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" data-ver-idx="${idx}" title="Ver ${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
+            <img src="${esc(extraerPrimeraFotoChat(p.imagen, p.categoria))}" alt="${esc(p.nombre)}" data-ver-idx="${idx}" title="Ver ${esc(p.nombre)}" onerror="this.onerror=null;this.src='${esc(extraerPrimeraFotoChat("", p.categoria))}'" />
             <div class="mv-rec-info">
               <div class="mv-rec-name" data-ver-idx="${idx}">${esc(p.nombre)}</div>
               <div class="mv-rec-price">${esc(precio(p.precio))}</div>
