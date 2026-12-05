@@ -179,17 +179,40 @@
       }));
 
     const q = String(pregunta || "").toLowerCase();
-    let filtradas = disponibles;
-    if (/anillo/.test(q)) filtradas = disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`));
-    else if (/collar/.test(q)) filtradas = disponibles.filter((p) => /collar/i.test(`${p.categoria} ${p.nombre}`));
-    else if (/arete/.test(q)) filtradas = disponibles.filter((p) => /arete/i.test(`${p.categoria} ${p.nombre}`));
-    else if (/pulsera/.test(q)) filtradas = disponibles.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`));
-    else if (/500|regalo|barat|econom/.test(q)) filtradas = disponibles.filter((p) => p.precio > 0 && p.precio <= 500);
+    let filtradas = [...disponibles];
+    let pidioCategoria = false;
 
-    const seleccion = (filtradas.length ? filtradas : disponibles).slice(0, 3);
+    if (/anillo/.test(q)) { filtradas = filtradas.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)); pidioCategoria = true; }
+    else if (/collar/.test(q)) { filtradas = filtradas.filter((p) => /collar/i.test(`${p.categoria} ${p.nombre}`)); pidioCategoria = true; }
+    else if (/arete/.test(q)) { filtradas = filtradas.filter((p) => /arete/i.test(`${p.categoria} ${p.nombre}`)); pidioCategoria = true; }
+    else if (/pulsera/.test(q)) { filtradas = filtradas.filter((p) => /pulsera/i.test(`${p.categoria} ${p.nombre}`)); pidioCategoria = true; }
+
+    const matchPrecio = q.match(/(?:menos de|menor a|bajo|hasta|<)\s*\$?\s*(\d+)/);
+    const topePrecio = matchPrecio ? Number(matchPrecio[1]) : (/500|barat|econom/.test(q) ? 500 : null);
+
+    if (topePrecio !== null) {
+      filtradas = filtradas.filter((p) => p.precio > 0 && p.precio <= topePrecio);
+    }
+
+    filtradas.sort((a, b) => a.precio - b.precio);
+
+    if (filtradas.length > 0) {
+      return {
+        respuesta: topePrecio !== null
+          ? `Estas son nuestras piezas disponibles por ${topePrecio} MXN o menos:`
+          : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Puedes abrir cualquiera o apartarla por WhatsApp:",
+        productos: filtradas.slice(0, 3)
+      };
+    }
+
+    const masAccesibles = [...disponibles].sort((a, b) => a.precio - b.precio).slice(0, 2);
     return {
-      respuesta: "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Puedes abrir cualquiera o apartarla por WhatsApp:",
-      productos: seleccion
+      respuesta: topePrecio !== null
+        ? `Por el momento no tenemos piezas de ${topePrecio} MXN o menos en nuestro catálogo en vivo; nuestra opción más accesible disponible es:`
+        : (pidioCategoria
+            ? "Por el momento no tenemos piezas disponibles en esa categoría, pero te muestro lo que tenemos hoy:"
+            : "Aquí tienes nuestras piezas disponibles en Plata Ley 925:"),
+      productos: masAccesibles
     };
   }
 
