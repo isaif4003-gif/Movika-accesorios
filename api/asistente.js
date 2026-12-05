@@ -30,7 +30,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (/talla|medida|dedo/.test(q)) {
     return {
       respuesta:
-        "Para saber tu talla de anillo, mide el diámetro interno (en mm) de un anillo que ya te quede bien: 15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8. Si estás entre dos medidas, te sugerimos la mayor.",
+        "Para conocer tu talla de anillo, mide el diámetro interno en milímetros de uno que ya te quede bien. Como referencia, 15.7 mm es talla 5, 16.5 mm es talla 6, 17.3 mm es talla 7 y 18.1 mm es talla 8.",
       productos: disponibles.filter((p) => /anillo/i.test(`${p.categoria} ${p.nombre}`)).slice(0, 3)
     };
   }
@@ -38,7 +38,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (/envio|entrega|donde|punto|llega/.test(q)) {
     return {
       respuesta:
-        "Hacemos entregas personales sin costo en puntos céntricos acordados (zona Cuautitlán y alrededores) y envíos únicamente dentro del Área Metropolitana de la CDMX y Estado de México (Edomex). Al elegir tu pieza, coordinamos fecha y punto exacto por WhatsApp.",
+        "Hacemos entregas personales sin costo en puntos céntricos acordados en la zona de Cuautitlán y alrededores, además de envíos dentro del Área Metropolitana de la CDMX y el Estado de México.",
       productos: []
     };
   }
@@ -46,7 +46,7 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (/cuidado|limpi|negra|oxida/.test(q)) {
     return {
       respuesta:
-        "Para mantener tu Plata Ley 925 brillante, evita aplicar perfume o cloro directamente sobre la pieza, guárdala en su bolsita cerrada por separado y límpiala suavemente con un paño seco de microfibra.",
+        "Para conservar el brillo de tu Plata Ley 925, evita aplicar perfume o cloro directamente sobre la pieza, guárdala en su bolsita cerrada y límpiala suavemente con un paño seco de microfibra.",
       productos: []
     };
   }
@@ -80,25 +80,25 @@ function respuestaLocalCatalogo(mensaje, disponibles) {
   if (filtradas.length > 0) {
     return {
       respuesta: topePrecio !== null
-        ? `Estas son nuestras piezas disponibles en Plata Ley 925 por ${topePrecio} MXN o menos:`
-        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Puedes abrir cualquiera o apartarla directo por WhatsApp:",
+        ? `Estas son nuestras piezas disponibles por ${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
+        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles o pídela por WhatsApp.",
       productos: filtradas.slice(0, 3)
     };
   }
 
   if (!disponibles.length) {
     return {
-      respuesta: "Nuestro catálogo en Plata Ley 925 se está actualizando. Escríbenos por WhatsApp y te mostramos las piezas disponibles al momento.",
+      respuesta: "Nuestro catálogo en Plata Ley 925 se está actualizando. Escríbenos por WhatsApp para mostrarte las piezas disponibles al momento.",
       productos: []
     };
   }
 
   const masAccesibles = [...disponibles].sort((a, b) => a.precio - b.precio).slice(0, 2);
   const aviso = topePrecio !== null
-    ? `Por el momento no tenemos piezas de ${topePrecio} MXN o menos en nuestro catálogo en vivo; nuestra opción más accesible disponible es:`
+    ? `Por ahora no tenemos piezas de ${topePrecio} MXN o menos disponibles, pero nuestra opción más accesible en este momento es esta.`
     : (pidioCategoria
-        ? "Por el momento no tenemos piezas disponibles en esa categoría exacta, pero te muestro lo que tenemos en existencia hoy:"
-        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925:");
+        ? "Por ahora no tenemos piezas disponibles en esa categoría, pero estas son las opciones que tenemos hoy."
+        : "Aquí tienes nuestras piezas disponibles en Plata Ley 925.");
 
   return { respuesta: aviso, productos: masAccesibles };
 }
@@ -165,7 +165,7 @@ module.exports = async function handler(req, res) {
           .join("\n")
       : "Catálogo en actualización.";
 
-    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería artesanal en Plata Ley 925. Responde con calidez y brevedad (2 a 4 líneas).
+    const systemInstruction = `Eres el Asesor Personal de Movika, boutique de joyería artesanal en Plata Ley 925. Responde con calidez, naturalidad y brevedad en 2 o 3 líneas. Usa acentos y puntos finales normales, pero evita puntos y coma, dos puntos al final de una frase, viñetas o signos innecesarios.
 REGLAS:
 1. Usa SOLO piezas del catálogo real de abajo. Nunca inventes precios ni productos.
 2. Si recomiendas piezas, pon hasta 3 IDs exactos en "ids_recomendados" (si no, deja []).
@@ -198,7 +198,7 @@ ${resumen}`;
       const productos = disponibles.filter((p) => idsSet.has(Number(p.id))).slice(0, 3);
 
       return res.status(200).json({
-        respuesta: resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.",
+        respuesta: String(resultado.respuesta || "Con gusto te ayudo a elegir tu pieza de Plata 925.").replace(/;\s*/g, ", ").replace(/:\s*$/g, "."),
         productos
       });
     } catch (_) {

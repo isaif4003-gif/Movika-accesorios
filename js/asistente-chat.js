@@ -17,6 +17,13 @@
     return "$" + Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 0 }) + " MXN";
   }
 
+  function limpiarTexto(txt) {
+    return String(txt || "")
+      .replace(/;\s*/g, ", ")
+      .replace(/:\s*$/g, ".")
+      .trim();
+  }
+
   function inyectarEstilos() {
     if (document.getElementById("movika-chat-css")) return;
     const style = document.createElement("style");
@@ -89,15 +96,22 @@
       .mv-rec-card {
         display: flex; align-items: center; gap: 10px;
         background: #ffffff; border: 1px solid #e6e1d6; border-radius: 10px; padding: 8px;
-        transition: border-color .2s ease;
+        transition: border-color .2s ease, box-shadow .2s ease;
       }
-      .mv-rec-card:hover { border-color: #cfc6b6; }
-      .mv-rec-card img { width: 52px; height: 52px; object-fit: cover; border-radius: 7px; flex-shrink: 0; background: #faf9f6; }
+      .mv-rec-card:hover { border-color: #cfc6b6; box-shadow: 0 4px 14px rgba(28, 25, 23, 0.05); }
+      .mv-rec-card img {
+        width: 56px; height: 56px; object-fit: cover; border-radius: 7px;
+        flex-shrink: 0; background: #faf9f6; cursor: pointer;
+        transition: transform .22s ease, opacity .2s ease;
+      }
+      .mv-rec-card img:hover { transform: scale(1.04); opacity: .92; }
       .mv-rec-info { flex: 1; min-width: 0; }
       .mv-rec-name {
-        font-family: Georgia, serif; font-size: .82rem; font-weight: 400;
+        font-family: Georgia, serif; font-size: .83rem; font-weight: 400;
         color: #1c1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        cursor: pointer;
       }
+      .mv-rec-name:hover { text-decoration: underline; }
       .mv-rec-price { font-size: .75rem; color: #0e8a86; font-weight: 600; margin-top: 2px; }
       .mv-rec-actions { display: flex; gap: 6px; margin-top: 6px; }
       .mv-rec-btn {
@@ -162,6 +176,46 @@
     return `https://wa.me/${num}?text=${encodeURIComponent(txt)}`;
   }
 
+  function abrirPiezaEnVitrina(pieza, panel) {
+    if (!pieza) return;
+    if (panel) panel.classList.remove("abierto");
+
+    if (typeof window.__mvAbrirDetalleArticulo === "function") {
+      const itemNormalizado = {
+        id: pieza.id,
+        idProducto: pieza.id,
+        nombre: pieza.nombre,
+        nombrePieza: pieza.nombre,
+        categoria: pieza.categoria || "Joyería",
+        tipoAccesorio: pieza.categoria || "Joyería",
+        precio: Number(pieza.precio || 0),
+        imagen: pieza.imagen || IMG_FALLBACK,
+        imagenUrl: pieza.imagen || IMG_FALLBACK,
+        material: pieza.material || "Plata Ley 925",
+        descripcion: pieza.descripcion || ""
+      };
+      window.__mvAbrirDetalleArticulo(itemNormalizado, String(pieza.id || ""));
+      return;
+    }
+
+    const porId = document.querySelector(`[data-pieza-id="${pieza.id}"], [data-id="${pieza.id}"]`);
+    if (porId) {
+      porId.click();
+      return;
+    }
+
+    const nombreNorm = String(pieza.nombre || "").toLowerCase().trim();
+    const tarjetas = Array.from(document.querySelectorAll("article, [class*='card'], [class*='producto'], [class*='pieza']"));
+    const matchCard = tarjetas.find((el) =>
+      !el.closest("#mv-chat-panel, #mv-spot-drawer") &&
+      (el.textContent || "").toLowerCase().includes(nombreNorm)
+    );
+    if (matchCard) {
+      const targetClic = matchCard.querySelector("img, button, a") || matchCard;
+      targetClic.click();
+    }
+  }
+
   async function respaldoClienteDesdeSupabase(pregunta) {
     const sb = window.clienteSupabase;
     if (!sb) return null;
@@ -175,6 +229,8 @@
         nombre: r.nombre_pieza || r.nombrePieza || r.nombre || "Pieza Movika",
         categoria: r.tipo_accesorio || r.tipoAccesorio || r.categoria || "Joyería",
         precio: Number(r.precio_venta ?? r.precioVenta ?? r.precio ?? 0),
+        material: r.material_personalizable || r.materialPersonalizable || "Plata Ley 925",
+        descripcion: r.descripcion || "",
         imagen: r.imagen_url || r.imagenUrl || r.imagen || IMG_FALLBACK
       }));
 
@@ -199,8 +255,8 @@
     if (filtradas.length > 0) {
       return {
         respuesta: topePrecio !== null
-          ? `Estas son nuestras piezas disponibles por ${topePrecio} MXN o menos:`
-          : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Puedes abrir cualquiera o apartarla por WhatsApp:",
+          ? `Estas son nuestras piezas disponibles por $${topePrecio} MXN o menos en Plata Ley 925. Toca la imagen para ver sus detalles.`
+          : "Aquí tienes nuestras piezas disponibles en Plata Ley 925. Toca la imagen para ver sus detalles o pídela por WhatsApp.",
         productos: filtradas.slice(0, 3)
       };
     }
@@ -208,10 +264,10 @@
     const masAccesibles = [...disponibles].sort((a, b) => a.precio - b.precio).slice(0, 2);
     return {
       respuesta: topePrecio !== null
-        ? `Por el momento no tenemos piezas de ${topePrecio} MXN o menos en nuestro catálogo en vivo; nuestra opción más accesible disponible es:`
+        ? `Por ahora no tenemos piezas de $${topePrecio} MXN o menos disponibles, pero nuestra opción más accesible en este momento es esta.`
         : (pidioCategoria
-            ? "Por el momento no tenemos piezas disponibles en esa categoría, pero te muestro lo que tenemos hoy:"
-            : "Aquí tienes nuestras piezas disponibles en Plata Ley 925:"),
+            ? "Por ahora no tenemos piezas disponibles en esa categoría, pero estas son las opciones que tenemos hoy."
+            : "Aquí tienes nuestras piezas disponibles en Plata Ley 925."),
       productos: masAccesibles
     };
   }
@@ -220,7 +276,7 @@
     if (!esVitrina() || document.getElementById("mv-chat-launcher")) return;
     inyectarEstilos();
     const historial = [
-      { rol: "bot", texto: "¡Hola! Soy tu asesor de Movika ✨ ¿Buscas algún anillo, collar o regalo en Plata Ley 925?" }
+      { rol: "bot", texto: "Hola, soy tu asesor de Movika. ¿Buscas algún anillo, collar o regalo en Plata Ley 925?" }
     ];
 
     const launcher = document.createElement("button");
@@ -265,21 +321,22 @@
     function burbuja(rol, texto, productos) {
       const div = document.createElement("div");
       div.className = "mv-msg " + (rol === "user" ? "user" : "bot");
-      div.textContent = texto;
+      div.textContent = limpiarTexto(texto);
       msgsEl.appendChild(div);
       if (Array.isArray(productos) && productos.length) {
         const list = document.createElement("div");
         list.className = "mv-rec-list";
-        productos.forEach((p) => {
+        list._productos = productos;
+        productos.forEach((p, idx) => {
           const card = document.createElement("div");
           card.className = "mv-rec-card";
           card.innerHTML = `
-            <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
+            <img src="${esc(p.imagen || IMG_FALLBACK)}" alt="${esc(p.nombre)}" data-ver-idx="${idx}" title="Ver ${esc(p.nombre)}" onerror="this.onerror=null;this.src='${IMG_FALLBACK}'" />
             <div class="mv-rec-info">
-              <div class="mv-rec-name">${esc(p.nombre)}</div>
+              <div class="mv-rec-name" data-ver-idx="${idx}">${esc(p.nombre)}</div>
               <div class="mv-rec-price">${esc(precio(p.precio))}</div>
               <div class="mv-rec-actions">
-                <button type="button" class="mv-rec-btn" data-ver-id="${esc(p.id)}">Ver pieza</button>
+                <button type="button" class="mv-rec-btn" data-ver-idx="${idx}">Ver pieza</button>
                 <a class="mv-rec-btn primary" href="${esc(linkWa(p))}" target="_blank" rel="noopener">Pedir</a>
               </div>
             </div>`;
@@ -304,13 +361,11 @@
     });
 
     msgsEl.addEventListener("click", (ev) => {
-      const btn = ev.target.closest("[data-ver-id]");
-      if (!btn) return;
-      const el = document.querySelector(`[data-pieza-id="${btn.dataset.verId}"], [data-id="${btn.dataset.verId}"]`);
-      if (el) {
-        el.click();
-        if (window.innerWidth <= 768) panel.classList.remove("abierto");
-      }
+      const trigger = ev.target.closest("[data-ver-idx]");
+      if (!trigger) return;
+      const list = trigger.closest(".mv-rec-list");
+      const pieza = list && Array.isArray(list._productos) ? list._productos[Number(trigger.dataset.verIdx)] : null;
+      abrirPiezaEnVitrina(pieza, panel);
     });
 
     async function enviar(q) {
@@ -339,7 +394,7 @@
         const txt = (data && data.respuesta) || "Con gusto te ayudo por WhatsApp.";
         const prods = (data && Array.isArray(data.productos)) ? data.productos : [];
         burbuja("bot", txt, prods);
-        historial.push({ rol: "bot", texto: txt });
+        historial.push({ rol: "bot", texto: limpiarTexto(txt) });
         waBarEl.href = linkWa();
       } catch (_) {
         const local = await respaldoClienteDesdeSupabase(limpio).catch(() => null);

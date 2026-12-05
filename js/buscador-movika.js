@@ -547,6 +547,7 @@
       actualizarResultados();
     });
 
+    window.__mvAbrirDetalleArticulo = abrirDetalleArticulo;
     cardsEl.addEventListener("click", (e) => {
       const card = e.target.closest(".mv-srch-card");
       if (!card) return;
