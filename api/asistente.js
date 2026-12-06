@@ -281,6 +281,13 @@ async function llamarGemini(apiKey, systemInstruction, contents) {
 
   const instruccionConFormato = systemInstruction + `
 
+
+REGLAS ADICIONALES OBLIGATORIAS:
+- NUNCA derives a WhatsApp (derivar_duena debe ser false) cuando el cliente pregunte por el estatus, rastreo o seguimiento de su pedido. Indícale que puede iniciar sesión con su WhatsApp y contraseña aquí mismo o entrar al apartado "Rastrear pedido".
+- Cuando el cliente pregunte por Aviso de Privacidad, seguridad de datos, Términos y Condiciones, garantías o devoluciones, responde con claridad (sin recomendar joyas, ids_recomendados: [], derivar_duena: false):
+  * Privacidad y seguridad: Movika solo solicita nombre o alias y WhatsApp (10 dígitos) para coordinar apartados y entregas; las contraseñas se almacenan cifradas; no se solicitan datos bancarios en el sitio ni se comparten datos con terceros (conforme a la LFPDPPP y Derechos ARCO).
+  * Términos y Condiciones: Todas las piezas son Plata Ley 925 auténtica; no se hacen grabados ni diseños especiales desde cero (solo iniciales o letras sujetas a disponibilidad); entregas personales en Cuautitlán y alrededores y envíos únicamente dentro del Área Metropolitana de CDMX y Estado de México; por la naturaleza del metal no hay pólizas de garantía posteriores a la entrega, pero se incluye guía de cuidados.
+
 FORMATO DE SALIDA OBLIGATORIO:
 Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto extra) con esta estructura exacta:
 {"respuesta": "tu respuesta aquí", "ids_recomendados": [], "derivar_duena": false, "motivo_whatsapp": ""}`;
@@ -294,9 +301,8 @@ Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto extra) co
         systemInstruction: { parts: [{ text: instruccionConFormato }] },
         contents,
         generationConfig: {
-          temperature: 0.45,
-          maxOutputTokens: 750,
-          ...(modelo.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          temperature: 0.4,
+          maxOutputTokens: 950
         }
       })
     });

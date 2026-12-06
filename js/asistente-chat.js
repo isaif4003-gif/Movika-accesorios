@@ -1,38 +1,40 @@
 (function () {
   const WHATSAPP_FALLBACK = "525531190259";
   const IMG_FALLBACK = "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=600&q=80";
+  const STORAGE_SESION = "movika_vitrina_sesion_v1";
+  const STORAGE_CUENTAS = "movika_vitrina_cuentas_v1";
 
   const FOTOS_CAT_CHAT = {
-  Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
-  Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80",
-  Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=80",
-  Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=80"
-};
+    Anillo: "https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=80",
+    Collar: "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=800&q=80",
+    Aretes: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=80",
+    Pulsera: "https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=80"
+  };
 
-function extraerPrimeraFotoChat(raw, categoria) {
-  const val = String(raw || "").trim();
-  if (val) {
-    if (val.startsWith("[")) {
-      try {
-        const arr = JSON.parse(val);
-        if (Array.isArray(arr) && arr.length) {
-          const primera = String(arr[0] || "").trim();
-          if (primera) return primera;
-        }
-      } catch (_) {}
+  function extraerPrimeraFotoChat(raw, categoria) {
+    const val = String(raw || "").trim();
+    if (val) {
+      if (val.startsWith("[")) {
+        try {
+          const arr = JSON.parse(val);
+          if (Array.isArray(arr) && arr.length) {
+            const primera = String(arr[0] || "").trim();
+            if (primera) return primera;
+          }
+        } catch (_) {}
+      }
+      const primera = val.split(/[\n,|]+/)[0].trim();
+      if (primera && (/^https?:\/\//i.test(primera) || primera.startsWith("data:image/"))) {
+        return primera;
+      }
     }
-    const primera = val.split(/[\n,|]+/)[0].trim();
-    if (primera && (/^https?:\/\//i.test(primera) || primera.startsWith("data:image/"))) {
-      return primera;
-    }
+    const cat = String(categoria || "").toLowerCase();
+    if (cat.includes("anillo")) return FOTOS_CAT_CHAT.Anillo;
+    if (cat.includes("collar")) return FOTOS_CAT_CHAT.Collar;
+    if (cat.includes("arete")) return FOTOS_CAT_CHAT.Aretes;
+    if (cat.includes("pulsera")) return FOTOS_CAT_CHAT.Pulsera;
+    return FOTOS_CAT_CHAT.Collar;
   }
-  const cat = String(categoria || "").toLowerCase();
-  if (cat.includes("anillo")) return FOTOS_CAT_CHAT.Anillo;
-  if (cat.includes("collar")) return FOTOS_CAT_CHAT.Collar;
-  if (cat.includes("arete")) return FOTOS_CAT_CHAT.Aretes;
-  if (cat.includes("pulsera")) return FOTOS_CAT_CHAT.Pulsera;
-  return FOTOS_CAT_CHAT.Collar;
-}
 
   function esVitrina() {
     return new URLSearchParams(window.location.search).has("vitrina") ||
@@ -45,6 +47,11 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function ultimos10(tel) {
+    const d = String(tel || "").replace(/\D/g, "");
+    return d.length >= 10 ? d.slice(-10) : d;
+  }
+
   function precio(n) {
     return "$" + Number(n || 0).toLocaleString("es-MX", { maximumFractionDigits: 0 }) + " MXN";
   }
@@ -54,6 +61,44 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .replace(/;\s*/g, ", ")
       .replace(/:\s*$/g, ".")
       .trim();
+  }
+
+  function leerSesionChat() {
+    try {
+      const sesion = JSON.parse(localStorage.getItem(STORAGE_SESION) || "null");
+      if (!sesion || !sesion.identificador) return null;
+      return sesion;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function guardarSesionChat(cuenta) {
+    try {
+      const tel = ultimos10(cuenta.whatsapp || cuenta.identificador);
+      const obj = {
+        identificador: tel,
+        whatsapp: tel,
+        nombre: cuenta.nombre || "Cliente Movika",
+        pin: cuenta.pin || "",
+        deseos: Array.isArray(cuenta.deseos) ? cuenta.deseos : [],
+        carrito: Array.isArray(cuenta.carrito) ? cuenta.carrito : []
+      };
+      localStorage.setItem(STORAGE_SESION, JSON.stringify(obj));
+      const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+      if (cuentas && typeof cuentas === "object" && !Array.isArray(cuentas)) {
+        cuentas[tel] = { ...(cuentas[tel] || {}), ...obj };
+        localStorage.setItem(STORAGE_CUENTAS, JSON.stringify(cuentas));
+      }
+      const btnCuenta = document.getElementById("pd-nav-cuenta");
+      if (btnCuenta) {
+        const primerNombre = String(obj.nombre || "").trim().split(/\s+/)[0];
+        btnCuenta.textContent = primerNombre ? `Hola, ${primerNombre}` : "Mi cuenta";
+      }
+      return obj;
+    } catch (_) {
+      return cuenta;
+    }
   }
 
   function inyectarEstilos() {
@@ -84,8 +129,8 @@ function extraerPrimeraFotoChat(raw, categoria) {
       }
       .mv-chat-panel {
         position: fixed; left: 20px; bottom: 74px; z-index: 121;
-        width: 365px; max-width: calc(100vw - 24px);
-        height: 515px; max-height: calc(100vh - 105px);
+        width: 372px; max-width: calc(100vw - 24px);
+        height: 525px; max-height: calc(100vh - 105px);
         background: #ffffff; border: 1px solid #e6e1d6; border-radius: 14px;
         box-shadow: 0 18px 46px rgba(28, 25, 23, 0.12);
         display: none; flex-direction: column; overflow: hidden;
@@ -105,7 +150,6 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .mv-chat-close {
         background: none; border: none; color: #78716c;
         font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 4px 6px;
-        transition: color .2s ease;
       }
       .mv-chat-close:hover { color: #1c1917; }
       .mv-chat-msgs {
@@ -113,8 +157,8 @@ function extraerPrimeraFotoChat(raw, categoria) {
         display: flex; flex-direction: column; gap: 10px;
       }
       .mv-msg {
-        max-width: 86%; padding: 10px 13px; border-radius: 12px;
-        font-size: .83rem; line-height: 1.48; word-wrap: break-word;
+        max-width: 88%; padding: 10px 13px; border-radius: 12px;
+        font-size: .83rem; line-height: 1.5; word-wrap: break-word;
       }
       .mv-msg.bot {
         align-self: flex-start; background: #faf9f6; color: #292524;
@@ -128,44 +172,47 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .mv-rec-card {
         display: flex; align-items: center; gap: 10px;
         background: #ffffff; border: 1px solid #e6e1d6; border-radius: 10px; padding: 8px;
-        transition: border-color .2s ease, box-shadow .2s ease;
       }
-      .mv-rec-card:hover { border-color: #cfc6b6; box-shadow: 0 4px 14px rgba(28, 25, 23, 0.05); }
       .mv-rec-card img {
         width: 56px; height: 56px; object-fit: cover; border-radius: 7px;
         flex-shrink: 0; background: #faf9f6; cursor: pointer;
-        transition: transform .22s ease, opacity .2s ease;
       }
-      .mv-rec-card img:hover { transform: scale(1.04); opacity: .92; }
       .mv-rec-info { flex: 1; min-width: 0; }
       .mv-rec-name {
-        font-family: Georgia, serif; font-size: .83rem; font-weight: 400;
-        color: #1c1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        cursor: pointer;
+        font-family: Georgia, serif; font-size: .83rem; color: #1c1917;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
       }
-      .mv-rec-name:hover { text-decoration: underline; }
       .mv-rec-price { font-size: .75rem; color: #0e8a86; font-weight: 600; margin-top: 2px; }
       .mv-rec-actions { display: flex; gap: 6px; margin-top: 6px; }
       .mv-rec-btn {
         font-size: .69rem; font-weight: 500; padding: 4px 9px; border-radius: 6px;
         border: 1px solid #dcd5c9; background: #ffffff; color: #292524;
-        cursor: pointer; text-decoration: none; transition: all .2s ease;
+        cursor: pointer; text-decoration: none;
       }
-      .mv-rec-btn:hover { border-color: #292524; background: #faf9f6; }
-      .mv-rec-btn.primary { background: #292524; border-color: #292524; color: #ffffff; }
-      .mv-rec-btn.primary:hover { background: #44403c; }
-      .mv-owner-card {
-        align-self: flex-start; max-width: 92%;
-        background: #f4fbfa; border: 1px solid #bfe3df; border-radius: 11px;
-        padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
+      .mv-rec-btn.primary { background: #1c1917; border-color: #1c1917; color: #ffffff; }
+      .mv-owner-card, .mv-chat-widget {
+        align-self: flex-start; width: 92%; box-sizing: border-box;
+        background: #faf9f6; border: 1px solid #e5e5e5; border-left: 3px solid #0abab5;
+        border-radius: 10px; padding: 12px 13px;
+        display: flex; flex-direction: column; gap: 8px;
       }
       .mv-owner-btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-        background: #292524; color: #ffffff; text-decoration: none;
-        padding: 8px 13px; border-radius: 8px; font-size: .76rem; font-weight: 600;
-        letter-spacing: .02em; transition: background-color .2s ease;
+        background: #111111; color: #ffffff; text-decoration: none; border: none;
+        padding: 9px 13px; border-radius: 7px; font-size: .75rem; font-weight: 600;
+        letter-spacing: .03em; cursor: pointer;
       }
       .mv-owner-btn:hover { background: #0e8a86; }
+      .mv-owner-btn.sec {
+        background: #ffffff; color: #111111; border: 1px solid #d4d4d4;
+      }
+      .mv-owner-btn.sec:hover { border-color: #111111; background: #f5f5f5; }
+      .mv-widget-input {
+        width: 100%; box-sizing: border-box; padding: 8px 10px;
+        border: 1px solid #d4d4d4; border-radius: 6px; background: #ffffff;
+        font-size: .8rem; color: #111111; outline: none;
+      }
+      .mv-widget-input:focus { border-color: #111111; }
       .mv-chips {
         display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px;
         background: #faf9f6; border-top: 1px solid #efebe2; scrollbar-width: none;
@@ -174,7 +221,7 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .mv-chip {
         white-space: nowrap; flex-shrink: 0; font-size: .72rem; padding: 5px 11px;
         border-radius: 999px; border: 1px solid #e2dcd0; background: #ffffff;
-        color: #57534e; cursor: pointer; transition: all .2s ease;
+        color: #57534e; cursor: pointer;
       }
       .mv-chip:hover { border-color: #0abab5; color: #1c1917; background: #f4fbfa; }
       .mv-chat-form {
@@ -184,23 +231,18 @@ function extraerPrimeraFotoChat(raw, categoria) {
       .mv-chat-input {
         flex: 1; min-width: 0; border: 1px solid #dfd9ce; border-radius: 999px;
         background: #faf9f6; color: #1c1917; padding: 8px 14px; font-size: .82rem; outline: none;
-        transition: border-color .2s ease, background-color .2s ease;
       }
       .mv-chat-input:focus { background: #ffffff; border-color: #0abab5; }
       .mv-chat-send {
-        background: #292524; color: #ffffff; border: none; border-radius: 999px;
-        padding: 0 15px; font-size: .78rem; font-weight: 500; letter-spacing: .03em;
-        cursor: pointer; transition: background-color .2s ease;
+        background: #1c1917; color: #ffffff; border: none; border-radius: 999px;
+        padding: 0 15px; font-size: .78rem; font-weight: 500; cursor: pointer;
       }
-      .mv-chat-send:hover { background: #44403c; }
       .mv-chat-send:disabled { opacity: .5; }
       .mv-wa-bar {
         display: block; text-align: center; background: #faf9f6; color: #0e8a86;
         border-top: 1px solid #ece7dd; padding: 8px 10px;
-        font-size: .73rem; font-weight: 600; letter-spacing: .02em; text-decoration: none;
-        transition: background-color .2s ease, color .2s ease;
+        font-size: .73rem; font-weight: 600; text-decoration: none;
       }
-      .mv-wa-bar:hover { background: #f2f9f8; color: #0a6c69; }
       @media (max-width: 480px) {
         .mv-chat-launcher { left: 12px; bottom: 12px; padding: 10px 14px; font-size: .79rem; }
         .mv-chat-panel { right: 12px; left: 12px; width: auto; max-width: none; bottom: 64px; height: 68vh; }
@@ -255,27 +297,68 @@ function extraerPrimeraFotoChat(raw, categoria) {
     }
 
     const porId = document.querySelector(`[data-pieza-id="${pieza.id}"], [data-id="${pieza.id}"]`);
-    if (porId) {
-      porId.click();
-      return;
+    if (porId) porId.click();
+  }
+
+  function esConsultaPedido(q) {
+    return /mi pedido|mis pedidos|estatus|estado de mi|seguimiento|rastrear|rastreo|donde va mi|dónde va mi|cuando llega|cuándo llega/.test(q);
+  }
+
+  function esConsultaLegal(q) {
+    return /aviso|privacidad|seguridad|datos|terminos|términos|condiciones|legal|garantia|garantía|devolucion|devolución|reembolso/.test(q);
+  }
+
+  function respuestaLegalDeterminista(q) {
+    const pidePrivacidad = /aviso|privacidad|seguridad|datos/.test(q);
+    const pideTerminos = /terminos|términos|condiciones|garantia|garantía|devolucion|devolución/.test(q);
+
+    if (pidePrivacidad && !pideTerminos) {
+      return {
+        respuesta:
+          "En Movika protegemos tus datos conforme a la Ley Federal de Protección de Datos Personales (LFPDPPP). Solo solicitamos tu nombre o alias y tu WhatsApp (10 dígitos) para coordinar apartados y entregas, tus contraseñas se guardan cifradas, no pedimos datos bancarios en este sitio y nunca compartimos tu información con terceros.",
+        productos: [],
+        derivar_duena: false,
+        accionesLegales: ["privacidad"]
+      };
     }
 
-    const nombreNorm = String(pieza.nombre || "").toLowerCase().trim();
-    const tarjetas = Array.from(document.querySelectorAll("article, [class*='card'], [class*='producto'], [class*='pieza']"));
-    const matchCard = tarjetas.find((el) =>
-      !el.closest("#mv-chat-panel, #mv-spot-drawer") &&
-      (el.textContent || "").toLowerCase().includes(nombreNorm)
-    );
-    if (matchCard) {
-      const targetClic = matchCard.querySelector("img, button, a") || matchCard;
-      targetClic.click();
+    if (pideTerminos && !pidePrivacidad) {
+      return {
+        respuesta:
+          "Nuestros Términos y Condiciones establecen que todas las joyas son Plata Ley 925 auténtica, no realizamos grabados ni fabricación desde cero (solo modelos con iniciales o letras sujetos a disponibilidad), las entregas personales son en Cuautitlán y alrededores con envíos únicamente en Área Metropolitana de CDMX y Edomex, y por la naturaleza del metal no contamos con pólizas de garantía posteriores a la entrega (incluye guía de cuidados).",
+        productos: [],
+        derivar_duena: false,
+        accionesLegales: ["terminos"]
+      };
     }
+
+    return {
+      respuesta:
+        "Sobre seguridad de datos y condiciones de compra en Movika: 1) Aviso de Privacidad: solo pedimos tu nombre y WhatsApp (10 dígitos) para gestionar tu pedido, tu contraseña se guarda cifrada y nunca compartimos tus datos con terceros. 2) Términos y Condiciones: joyas en Plata Ley 925 auténtica, sin grabados ni diseños especiales desde cero (solo iniciales/letras en catálogo), entregas y envíos únicamente en CDMX y Estado de México, y sin garantías posteriores a la entrega. Puedes abrir ambos documentos completos aquí abajo.",
+      productos: [],
+      derivar_duena: false,
+      accionesLegales: ["privacidad", "terminos"]
+    };
   }
 
   async function respaldoClienteDesdeSupabase(pregunta) {
     const q = String(pregunta || "").toLowerCase();
 
-    if (/duena|dueña|asesora|humano|persona|hablar con la duena|hablar con la dueña|con la duena|con la dueña|mayoreo|mi pedido|seguimiento|inicial|letra/.test(q)) {
+    if (esConsultaLegal(q)) {
+      return respuestaLegalDeterminista(q);
+    }
+
+    if (esConsultaPedido(q)) {
+      return {
+        respuesta:
+          "Puedes consultar el estado de tus pedidos aquí mismo ingresando tu WhatsApp y contraseña, o abrir directamente la pestaña Rastrear pedido.",
+        productos: [],
+        derivar_duena: false,
+        modoRastreoChat: true
+      };
+    }
+
+    if (/duena|dueña|asesora|humano|persona|hablar con la duena|hablar con la dueña|con la duena|con la dueña|mayoreo|inicial|letra/.test(q)) {
       return {
         respuesta: "Cuando gustes puedes pulsar el botón de abajo para abrir el chat de WhatsApp directo con la dueña.",
         productos: [],
@@ -293,10 +376,19 @@ function extraerPrimeraFotoChat(raw, categoria) {
       };
     }
 
+    if (/cuidado|limpi|alberca|perfume|cloro|mancha|oscurec/.test(q)) {
+      return {
+        respuesta:
+          "Para conservar el brillo de tu Plata Ley 925 evita el contacto con perfumes, cremas, cloro o agua de alberca, guárdala por separado en su bolsita cerrada y límpiala suavemente con un paño seco de microfibra.",
+        productos: [],
+        derivar_duena: false
+      };
+    }
+
     if (/talla|medida|dedo|largo/.test(q)) {
       return {
         respuesta:
-          "Puedes saber tu talla de anillo de dos formas: 1) Mide con regla el diámetro interno en mm de un anillo tuyo (15.7 mm es talla 5, 16.5 mm es 6, 17.3 mm es 7, 18.1 mm es 8 y 18.9 mm es 9). 2) Rodea tu dedo con una tira de papel, marca donde cruza y mide el largo (49 mm es talla 5, 52 mm es 6, 54.5 mm es 7, 57 mm es 8). Mide al final del día y si dudas entre dos, elige la mayor. Collares miden 40 a 55 cm y pulseras 17 a 20 cm.",
+          "Puedes saber tu talla de anillo midiendo con regla el diámetro interno en mm de un anillo tuyo (15.7 mm es talla 5, 16.5 mm es 6, 17.3 mm es 7, 18.1 mm es 8 y 18.9 mm es 9) o rodeando tu dedo con una tira de papel (49 mm es talla 5, 52 mm es 6, 54.5 mm es 7, 57 mm es 8). Collares miden 40 a 55 cm y pulseras 17 a 20 cm.",
         productos: [],
         derivar_duena: false
       };
@@ -371,7 +463,7 @@ function extraerPrimeraFotoChat(raw, categoria) {
     if (!esVitrina() || document.getElementById("mv-chat-launcher")) return;
     inyectarEstilos();
     const historial = [
-      { rol: "bot", texto: "Hola, soy tu asesor de Movika. Te ayudo con piezas de Plata Ley 925, tallas, cuidados o entregas en CDMX y Edomex." }
+      { rol: "bot", texto: "Hola, soy tu asesor de Movika. Te ayudo con piezas de Plata Ley 925, el estado de tus pedidos, tallas, cuidados o políticas de compra." }
     ];
 
     const launcher = document.createElement("button");
@@ -393,15 +485,14 @@ function extraerPrimeraFotoChat(raw, categoria) {
       </div>
       <div class="mv-chat-msgs" id="mv-chat-msgs"></div>
       <div class="mv-chips" id="mv-chat-chips">
+        <button type="button" class="mv-chip" data-q="Quiero revisar el estado de mi pedido">📦 Mi pedido</button>
         <button type="button" class="mv-chip" data-q="¿Qué anillos tienen disponibles?">💍 Anillos</button>
-        <button type="button" class="mv-chip" data-q="¿Tienen collares con iniciales o letras?">🔤 Iniciales</button>
         <button type="button" class="mv-chip" data-q="¿Cómo puedo saber mi talla de anillo?">📏 Mi talla</button>
-        <button type="button" class="mv-chip" data-q="¿Cómo funcionan los envíos y entregas?">🚚 Entregas</button>
+        <button type="button" class="mv-chip" data-q="¿Cuáles son el aviso de privacidad y términos y condiciones?">📄 Privacidad y Términos</button>
         <button type="button" class="mv-chip" data-q="¿Cómo debo cuidar mi Plata Ley 925?">✨ Cuidados</button>
-        <button type="button" class="mv-chip" data-q="Quiero hablar con la dueña">💬 Con la dueña</button>
       </div>
       <form class="mv-chat-form" id="mv-chat-form">
-        <input type="text" class="mv-chat-input" id="mv-chat-input" placeholder="Pregunta por piezas, tallas o iniciales..." autocomplete="off" />
+        <input type="text" class="mv-chat-input" id="mv-chat-input" placeholder="Pregunta por piezas, tu pedido o términos..." autocomplete="off" />
         <button type="submit" class="mv-chat-send" id="mv-chat-send">Enviar</button>
       </form>
       <a class="mv-wa-bar" id="mv-wa-bar" href="${linkWa()}" target="_blank" rel="noopener">
@@ -415,7 +506,145 @@ function extraerPrimeraFotoChat(raw, categoria) {
     const sendEl = panel.querySelector("#mv-chat-send");
     const waBarEl = panel.querySelector("#mv-wa-bar");
 
+    async function consultarYMostrarPedidosEnChat(tel10, contenedorSalida) {
+      contenedorSalida.innerHTML = `<span style="font-size:.78rem;color:#57534e;">Consultando pedidos de ${esc(tel10)}...</span>`;
+      try {
+        if (!window.clienteSupabase) throw new Error("Sin conexión");
+        const { data, error } = await window.clienteSupabase.rpc("rastrear_pedidos_cliente", {
+          p_whatsapp: tel10
+        });
+        if (error) throw error;
+        const lista = Array.isArray(data) ? data : [];
+
+        if (!lista.length) {
+          contenedorSalida.innerHTML = `
+            <div style="font-size:.8rem;color:#292524;line-height:1.45;">
+              Aún no tienes pedidos registrados con el número <strong>${esc(tel10)}</strong>. Si acabas de hacer una solicitud por WhatsApp, aparecerá en cuanto se registre.
+            </div>
+            <button type="button" class="mv-owner-btn sec" data-abrir-rastreo-tab="1">Ir al apartado Rastrear pedido →</button>
+          `;
+        } else {
+          const itemsHtml = lista.slice(0, 3).map((it) => `
+            <div style="background:#ffffff;border:1px solid #e5e5e5;border-radius:7px;padding:8px 10px;font-size:.78rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong>${esc(it.folio)}</strong>
+                <span style="color:#0e8a86;font-weight:700;">${esc(it.estado)}</span>
+              </div>
+              <div style="color:#525252;margin-top:3px;">${esc(it.detalles || "Piezas Plata Ley 925")}</div>
+              ${Number(it.total) > 0 ? `<div style="font-weight:700;margin-top:3px;">Total: ${esc(precio(it.total))}</div>` : ""}
+            </div>
+          `).join("");
+
+          contenedorSalida.innerHTML = `
+            <div style="font-size:.76rem;font-weight:700;color:#0e8a86;">PEDIDOS ENCONTRADOS (${lista.length})</div>
+            ${itemsHtml}
+            <button type="button" class="mv-owner-btn" data-abrir-rastreo-tab="1">Ver detalle completo y descargar PDF →</button>
+          `;
+        }
+      } catch (_) {
+        contenedorSalida.innerHTML = `
+          <div style="font-size:.79rem;color:#b91c1c;">No se pudo consultar en este momento.</div>
+          <button type="button" class="mv-owner-btn sec" data-abrir-rastreo-tab="1">Abrir pestaña Rastrear pedido →</button>
+        `;
+      }
+
+      const btnTab = contenedorSalida.querySelector("[data-abrir-rastreo-tab]");
+      if (btnTab) {
+        btnTab.addEventListener("click", () => {
+          panel.classList.remove("abierto");
+          if (typeof window.__mvAbrirVistaRastreo === "function") {
+            window.__mvAbrirVistaRastreo(false);
+          }
+        });
+      }
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+
+    function montarWidgetRastreoEnChat() {
+      const box = document.createElement("div");
+      box.className = "mv-chat-widget";
+      const sesion = leerSesionChat();
+      const telActivo = sesion ? ultimos10(sesion.whatsapp || sesion.identificador) : "";
+
+      if (telActivo.length === 10) {
+        box.innerHTML = `<div class="mv-chat-orders-out"></div>`;
+        msgsEl.appendChild(box);
+        consultarYMostrarPedidosEnChat(telActivo, box.querySelector(".mv-chat-orders-out"));
+        return;
+      }
+
+      box.innerHTML = `
+        <div style="font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#111111;">
+          Verifica tu cuenta aquí
+        </div>
+        <form class="mv-chat-login-form" style="display:flex;flex-direction:column;gap:7px;">
+          <input type="tel" inputmode="numeric" maxlength="15" class="mv-widget-input" name="wa" placeholder="WhatsApp (10 dígitos)" required />
+          <input type="password" maxlength="40" class="mv-widget-input" name="pass" placeholder="Tu contraseña" required />
+          <div class="mv-chat-login-err" style="display:none;font-size:.75rem;color:#b91c1c;"></div>
+          <button type="submit" class="mv-owner-btn">Consultar mi pedido</button>
+        </form>
+        <button type="button" class="mv-owner-btn sec" data-ir-tab-rastreo="1">Ir a la pestaña Rastrear pedido →</button>
+      `;
+
+      box.querySelector("[data-ir-tab-rastreo]").addEventListener("click", () => {
+        panel.classList.remove("abierto");
+        if (typeof window.__mvAbrirVistaRastreo === "function") {
+          window.__mvAbrirVistaRastreo(false);
+        }
+      });
+
+      const form = box.querySelector(".mv-chat-login-form");
+      const errEl = box.querySelector(".mv-chat-login-err");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errEl.style.display = "none";
+        const tel10 = ultimos10(form.wa.value);
+        const pass = String(form.pass.value || "").trim();
+
+        if (tel10.length !== 10 || pass.length < 4) {
+          errEl.textContent = "Ingresa tu WhatsApp (10 dígitos) y tu contraseña.";
+          errEl.style.display = "block";
+          return;
+        }
+
+        const btn = form.querySelector("button[type='submit']");
+        btn.disabled = true;
+        btn.textContent = "Verificando...";
+
+        try {
+          let nombre = "Cliente Movika";
+          if (window.clienteSupabase) {
+            const { data, error } = await window.clienteSupabase.rpc("iniciar_sesion_cliente", {
+              p_whatsapp: tel10,
+              p_password: pass
+            });
+            if (error) throw error;
+            if (!data || data.ok === false) {
+              errEl.textContent = (data && data.error) || "WhatsApp o contraseña incorrectos.";
+              errEl.style.display = "block";
+              btn.disabled = false;
+              btn.textContent = "Consultar mi pedido";
+              return;
+            }
+            nombre = (data.cuenta && data.cuenta.nombre) || nombre;
+          }
+
+          guardarSesionChat({ nombre, whatsapp: tel10, pin: pass });
+          box.innerHTML = `<div class="mv-chat-orders-out"></div>`;
+          consultarYMostrarPedidosEnChat(tel10, box.querySelector(".mv-chat-orders-out"));
+        } catch (_) {
+          errEl.textContent = "No se pudo verificar en este momento. Intenta en la pestaña Rastrear pedido.";
+          errEl.style.display = "block";
+          btn.disabled = false;
+          btn.textContent = "Consultar mi pedido";
+        }
+      });
+
+      msgsEl.appendChild(box);
+    }
+
     function burbuja(rol, texto, productos, opciones) {
+      const opts = opciones || {};
       const div = document.createElement("div");
       div.className = "mv-msg " + (rol === "user" ? "user" : "bot");
       div.textContent = limpiarTexto(texto);
@@ -443,8 +672,31 @@ function extraerPrimeraFotoChat(raw, categoria) {
         msgsEl.appendChild(list);
       }
 
-      if (opciones && opciones.derivarDuena) {
-        const urlDuena = linkWaDuena(opciones.motivoWhatsapp);
+      if (opts.modoRastreoChat) {
+        montarWidgetRastreoEnChat();
+      }
+
+      if (Array.isArray(opts.accionesLegales) && opts.accionesLegales.length) {
+        const legalBox = document.createElement("div");
+        legalBox.className = "mv-chat-widget";
+        legalBox.innerHTML = `
+          <div style="font-size:.74rem;color:#525252;">Documentos completos de Movika:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${opts.accionesLegales.includes("privacidad") ? `<button type="button" class="mv-owner-btn sec" style="flex:1;" data-open-doc="privacidad">Aviso de Privacidad</button>` : ""}
+            ${opts.accionesLegales.includes("terminos") ? `<button type="button" class="mv-owner-btn sec" style="flex:1;" data-open-doc="terminos">Términos y Condiciones</button>` : ""}
+          </div>
+        `;
+        legalBox.addEventListener("click", (ev) => {
+          const btnDoc = ev.target.closest("[data-open-doc]");
+          if (!btnDoc) return;
+          const footerLink = document.querySelector(`.mv-legal-link[data-legal="${btnDoc.dataset.openDoc}"]`);
+          if (footerLink) footerLink.click();
+        });
+        msgsEl.appendChild(legalBox);
+      }
+
+      if (opts.derivarDuena) {
+        const urlDuena = linkWaDuena(opts.motivoWhatsapp);
         const ownerBox = document.createElement("div");
         ownerBox.className = "mv-owner-card";
         ownerBox.innerHTML = `
@@ -452,7 +704,6 @@ function extraerPrimeraFotoChat(raw, categoria) {
           <a class="mv-owner-btn" href="${esc(urlDuena)}" target="_blank" rel="noopener">Vamos con la dueña →</a>
         `;
         msgsEl.appendChild(ownerBox);
-        
       }
 
       msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -482,11 +733,28 @@ function extraerPrimeraFotoChat(raw, categoria) {
     async function enviar(q) {
       const limpio = q.trim();
       if (!limpio) return;
+      const qLow = limpio.toLowerCase();
+
       burbuja("user", limpio);
       historial.push({ rol: "user", texto: limpio });
       inputEl.value = "";
       inputEl.disabled = true;
       sendEl.disabled = true;
+
+      // Flujos directos garantizados (rastreo de pedido y documentos legales)
+      if (esConsultaPedido(qLow) || esConsultaLegal(qLow)) {
+        const directo = await respaldoClienteDesdeSupabase(limpio);
+        burbuja("bot", directo.respuesta, [], {
+          modoRastreoChat: Boolean(directo.modoRastreoChat),
+          accionesLegales: directo.accionesLegales || []
+        });
+        historial.push({ rol: "bot", texto: limpiarTexto(directo.respuesta) });
+        inputEl.disabled = false;
+        sendEl.disabled = false;
+        inputEl.focus();
+        return;
+      }
+
       const wait = burbuja("bot", "Revisando información de Movika...");
       try {
         let data = null;
@@ -502,7 +770,7 @@ function extraerPrimeraFotoChat(raw, categoria) {
           data = await respaldoClienteDesdeSupabase(limpio);
         }
         wait.remove();
-        const txt = (data && data.respuesta) || "Vamos con la dueña por WhatsApp para atenderte personalmente.";
+        const txt = (data && data.respuesta) || "Con gusto te ayudo con información sobre Movika.";
         const prods = (data && Array.isArray(data.productos)) ? data.productos : [];
         const derivarDuena = Boolean(data && data.derivar_duena);
         const motivoWhatsapp = (data && data.motivo_whatsapp) || limpio;
@@ -512,9 +780,9 @@ function extraerPrimeraFotoChat(raw, categoria) {
       } catch (_) {
         const local = await respaldoClienteDesdeSupabase(limpio).catch(() => null);
         wait.remove();
-        const txt = (local && local.respuesta) || "Vamos con la dueña por WhatsApp para atenderte personalmente.";
+        const txt = (local && local.respuesta) || "Con gusto te ayudo con información sobre Movika.";
         burbuja("bot", txt, (local && local.productos) || [], {
-          derivarDuena: local ? Boolean(local.derivar_duena) : true,
+          derivarDuena: local ? Boolean(local.derivar_duena) : false,
           motivoWhatsapp: limpio
         });
       } finally {
