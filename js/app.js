@@ -436,7 +436,7 @@
         <div class="pd-nav-top">
           <div class="pd-logo-wrap">
             <h1 class="pd-logo" id="pd-logo-home">MOVIKA</h1>
-            <span class="pd-logo-badge">PLATA LEY 925 · TALLER ARTESANAL</span>
+            <span class="pd-logo-badge">PLATA LEY 925 · JOYERÍA ARTESANAL</span>
           </div>
 
           <div class="pd-search-box">

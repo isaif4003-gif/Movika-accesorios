@@ -79,26 +79,39 @@
       .mv-track-nav-btn {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        background: #faf9f6;
-        color: #1c1917;
-        border: 1px solid #dfd9ce;
-        border-radius: 999px;
-        padding: 6px 13px;
-        font: 500 .75rem "Plus Jakarta Sans", system-ui, sans-serif;
-        letter-spacing: .03em;
+        gap: 7px;
+        background: transparent;
+        color: #57534e;
+        border: none;
+        border-left: 1px solid #e2dcd0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        padding: 8px 4px 8px 16px;
+        margin-left: 6px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
         cursor: pointer;
         white-space: nowrap;
-        transition: all .2s ease;
+        transition: color 0.2s ease, border-bottom-color 0.2s ease;
       }
-      .mv-track-nav-btn:hover,
+      .mv-track-nav-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: #0abab5;
+        flex-shrink: 0;
+      }
+      .mv-track-nav-btn:hover {
+        color: #111111;
+      }
       .mv-track-nav-btn.activa {
-        border-color: #111111;
-        background: #111111;
-        color: #ffffff;
+        color: #111111;
+        font-weight: 700;
+        border-bottom-color: #111111;
       }
       #vit-rastreo-view {
-        min-height: 68vh;
         background: #ffffff;
       }
       .mv-track-layout {
@@ -110,23 +123,23 @@
       .mv-track-profile-box {
         background: #faf9f6;
         border: 1px solid #e6e1d6;
-        border-radius: 12px;
-        padding: 22px 20px;
+        border-radius: 2px;
+        padding: 24px 22px;
       }
       .mv-track-order-card {
         background: #ffffff;
         border: 1px solid #e6e1d6;
-        border-radius: 12px;
-        padding: 20px;
+        border-radius: 2px;
+        padding: 22px;
         margin-bottom: 16px;
-        box-shadow: 0 6px 20px rgba(28, 25, 23, 0.04);
       }
       .mv-track-badge {
         display: inline-block;
         padding: 4px 12px;
         border-radius: 999px;
-        font-size: .73rem;
+        font-size: .72rem;
         font-weight: 700;
+        letter-spacing: .04em;
         background: #eef6f5;
         color: #0e8a86;
         border: 1px solid #bfe3df;
@@ -152,6 +165,11 @@
       @media (max-width: 860px) {
         .mv-track-layout {
           grid-template-columns: 1fr;
+        }
+        .mv-track-nav-btn {
+          border-left: none;
+          padding-left: 4px;
+          margin-left: 0;
         }
       }
     `;
@@ -186,7 +204,17 @@
     view.id = "vit-rastreo-view";
     view.className = "pd-subview";
     view.hidden = true;
-    padre.appendChild(view);
+
+    // Insertar ANTES del footer (.pd-footer) para mantener el orden natural de la pagina
+    const footer = padre.querySelector(".pd-footer, footer");
+    if (cuentaView && cuentaView.parentElement === padre) {
+      cuentaView.insertAdjacentElement("afterend", view);
+    } else if (footer) {
+      padre.insertBefore(view, footer);
+    } else {
+      padre.appendChild(view);
+    }
+
     return view;
   }
 
@@ -205,8 +233,8 @@
       if (!lista.length) {
         contenedorLista.innerHTML = `
           <div class="mv-track-order-card">
-            <h3 style="font-family:Georgia,serif;font-size:1.15rem;font-weight:400;margin:0 0 8px;">Aún no tienes pedidos registrados</h3>
-            <p style="margin:0 0 16px;font-size:.85rem;color:#57534e;line-height:1.55;">
+            <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.25rem;font-weight:400;margin:0 0 8px;">Aún no tienes pedidos registrados</h3>
+            <p style="margin:0 0 18px;font-size:.86rem;color:#57534e;line-height:1.6;">
               Cuando realices una solicitud desde tu carrito con tu número <strong>${esc(tel10)}</strong>, aquí podrás seguir cada etapa de preparación y descargar tu comprobante en PDF.
             </p>
             <button type="button" class="pd-btn-solid" style="border-color:#111111;" id="mv-track-explorar">EXPLORAR COLECCIÓN</button>
@@ -234,8 +262,8 @@
         card.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
-              <span style="font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#78716c;">Folio de seguimiento</span>
-              <h3 style="font-family:Georgia,serif;font-size:1.22rem;font-weight:400;margin:2px 0 0;color:#1c1917;">${esc(item.folio)}</h3>
+              <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#78716c;">Folio de seguimiento</span>
+              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.3rem;font-weight:400;margin:2px 0 0;color:#1c1917;">${esc(item.folio)}</h3>
             </div>
             <span class="mv-track-badge">${esc(item.estado)}</span>
           </div>
@@ -243,10 +271,10 @@
           ${fechaStr ? `<div style="font-size:.78rem;color:#78716c;margin-top:6px;">Fecha: ${esc(fechaStr)}</div>` : ""}
 
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0 8px;">
-            <div style="height:5px;border-radius:99px;background:${paso >= 1 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:5px;border-radius:99px;background:${paso >= 2 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:5px;border-radius:99px;background:${paso >= 3 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:5px;border-radius:99px;background:${paso >= 4 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:4px;background:${paso >= 1 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:4px;background:${paso >= 2 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:4px;background:${paso >= 3 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:4px;background:${paso >= 4 ? "#0abab5" : "#e2dcd0"};"></div>
           </div>
           <div style="font-size:.72rem;color:#57534e;display:flex;justify-content:space-between;margin-bottom:14px;">
             <span>1. Recibido</span>
@@ -255,15 +283,15 @@
             <span>4. Entregado</span>
           </div>
 
-          <div style="padding-top:12px;border-top:1px solid #ece7dd;font-size:.84rem;color:#292524;line-height:1.55;">
+          <div style="padding-top:12px;border-top:1px solid #ece7dd;font-size:.85rem;color:#292524;line-height:1.55;">
             <strong>Detalle:</strong> ${esc(item.detalles || "Piezas en Plata Ley 925")}
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
             ${Number(item.total) > 0 ? `<strong style="font-size:1rem;color:#111111;">Total: $${Number(item.total).toLocaleString("es-MX")} MXN</strong>` : `<span></span>`}
             ${
               item.tipo === "pedido"
-                ? `<button type="button" class="pd-btn-solid mv-dl-client-pdf" style="border-color:#111111;padding:9px 14px;font-size:.73rem;">📄 DESCARGAR COMPROBANTE PDF</button>`
+                ? `<button type="button" class="pd-btn-solid mv-dl-client-pdf" style="border-color:#111111;padding:9px 14px;font-size:.73rem;">DESCARGAR COMPROBANTE PDF</button>`
                 : `<span style="font-size:.76rem;color:#78716c;">En validación de disponibilidad por WhatsApp</span>`
             }
           </div>
@@ -305,7 +333,7 @@
           <div class="mv-track-layout">
             <aside class="mv-track-profile-box">
               <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#78716c;">Sesión verificada</span>
-              <h3 style="font-family:Georgia,serif;font-size:1.25rem;font-weight:400;margin:6px 0 4px;">${esc(sesion.nombre)}</h3>
+              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.3rem;font-weight:400;margin:6px 0 4px;">${esc(sesion.nombre)}</h3>
               <p style="font-size:.84rem;color:#57534e;margin:0 0 18px;">WhatsApp: <strong>${esc(tel10)}</strong></p>
               <div style="display:grid;gap:9px;">
                 <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" id="mv-track-refresh">ACTUALIZAR ESTADO</button>
@@ -337,7 +365,6 @@
       return;
     }
 
-    // Pantalla completa de Inicio de Sesion / Registro para ver pedidos
     let modoRegistro = false;
     view.innerHTML = `
       <div class="pd-subview-inner">
@@ -519,6 +546,9 @@
       }
     );
 
+    // Quitar subrayado activo de las categorias mientras Rastreo este abierto
+    document.querySelectorAll(".pd-cat-btn.activa").forEach((b) => b.classList.remove("activa"));
+
     const megaMenu = document.getElementById("pd-mega-menu");
     if (megaMenu) megaMenu.classList.remove("abierto");
 
@@ -545,7 +575,7 @@
     btn.id = "mv-track-nav-btn";
     btn.type = "button";
     btn.className = "mv-track-nav-btn";
-    btn.innerHTML = "<span>📦</span><span>Rastrear pedido</span>";
+    btn.innerHTML = '<span class="mv-track-nav-dot"></span><span>Rastrear pedido</span>';
     btn.addEventListener("click", () => abrirVistaRastreo(false));
 
     const barraCat = document.querySelector(".pd-cat-bar");
@@ -564,15 +594,15 @@
     if (!esVitrina()) return;
     montarBotonRastreo();
 
-    // Ocultar vista rastreo automaticamente al navegar a cualquier otra seccion de la vitrina
+    // Ocultar vista rastreo y quitar subrayado activo al seleccionar cualquier otra opcion de navegacion
     document.addEventListener(
       "click",
       (e) => {
         if (e.target.closest("#mv-track-nav-btn, #vit-rastreo-view")) return;
-        const navClick = e.target.closest(
-          "#pd-logo-inicio, [data-ir-inicio], [data-abrir-cat], [data-abrir-pieza], #pd-nav-deseos, #pd-nav-carrito, #pd-nav-cuenta, .pd-cat-btn"
+        const clicEnNavegacion = e.target.closest(
+          "#pd-navbar button, #pd-navbar a, .pd-cat-bar button, .pd-cat-bar a, .pd-footer button, .pd-footer a, [data-ir-inicio], [data-abrir-cat], [data-abrir-pieza]"
         );
-        if (navClick) {
+        if (clicEnNavegacion) {
           ocultarVistaRastreo();
         }
       },
