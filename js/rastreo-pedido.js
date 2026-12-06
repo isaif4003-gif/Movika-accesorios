@@ -3,6 +3,7 @@
 
   const STORAGE_SESION = "movika_vitrina_sesion_v1";
   const STORAGE_CUENTAS = "movika_vitrina_cuentas_v1";
+  const WA_ATELIER = "525531190259";
 
   const PREGUNTAS_SEGURIDAD = [
     "¿Cuál es el nombre de tu primera mascota?",
@@ -81,7 +82,9 @@
   }
 
   function inyectarEstilosRastreo() {
-    if (document.getElementById("mv-track-page-css")) return;
+    const prev = document.getElementById("mv-track-page-css");
+    if (prev) prev.remove();
+
     const style = document.createElement("style");
     style.id = "mv-track-page-css";
     style.textContent = `
@@ -90,9 +93,9 @@
         align-items: center;
         gap: 7px;
         background: transparent;
-        color: #57534e;
+        color: #525252;
         border: none;
-        border-left: 1px solid #e2dcd0;
+        border-left: 1px solid #e5e5e5;
         border-bottom: 2px solid transparent;
         border-radius: 0;
         padding: 8px 4px 8px 16px;
@@ -120,81 +123,296 @@
         font-weight: 700;
         border-bottom-color: #111111;
       }
+
       #vit-rastreo-view {
         background: #ffffff;
+        color: #111111;
       }
-      .mv-track-layout {
+      #vit-rastreo-view .pd-subview-inner {
+        max-width: 1140px;
+      }
+
+      .mv-tr-split {
         display: grid;
-        grid-template-columns: 320px minmax(0, 1fr);
-        gap: 28px;
-        align-items: start;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 32px;
+        align-items: stretch;
       }
-      .mv-track-profile-box {
-        background: #faf9f6;
-        border: 1px solid #e6e1d6;
-        border-radius: 2px;
-        padding: 24px 22px;
-      }
-      .mv-track-order-card {
+
+      .mv-tr-panel-form {
         background: #ffffff;
-        border: 1px solid #e6e1d6;
-        border-radius: 2px;
-        padding: 22px;
-        margin-bottom: 16px;
+        border: 1px solid #e5e5e5;
+        padding: 36px 38px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
       }
-      .mv-track-badge {
-        display: inline-block;
-        padding: 4px 12px;
-        border-radius: 999px;
-        font-size: .72rem;
+
+      .mv-tr-panel-info {
+        background: #fafafa;
+        border: 1px solid #e5e5e5;
+        border-top: 2px solid #111111;
+        padding: 36px 34px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 24px;
+      }
+
+      .mv-tr-kicker-aqua {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.68rem;
         font-weight: 700;
-        letter-spacing: .04em;
-        background: #eef6f5;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
         color: #0e8a86;
-        border: 1px solid #bfe3df;
+        margin-bottom: 8px;
       }
+
+      .mv-tr-panel-heading {
+        font-family: var(--fuente-serif, Georgia, serif);
+        font-size: 1.55rem;
+        font-weight: 400;
+        letter-spacing: 0.02em;
+        color: #111111;
+        margin: 0 0 10px;
+      }
+
+      .mv-tr-panel-sub {
+        font-size: 0.86rem;
+        color: #525252;
+        line-height: 1.6;
+        margin: 0 0 24px;
+      }
+
+      .mv-tr-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid #111111;
+        margin-bottom: 24px;
+      }
+
+      .mv-tr-tab {
+        padding: 12px 14px;
+        background: #ffffff;
+        color: #111111;
+        border: none;
+        border-radius: 0;
+        font-family: inherit;
+        font-size: 0.74rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background 0.18s ease, color 0.18s ease;
+      }
+      .mv-tr-tab.activo {
+        background: #111111;
+        color: #ffffff;
+      }
+
+      .mv-tr-field {
+        margin-bottom: 18px;
+      }
+      .mv-tr-label {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: #262626;
+        margin-bottom: 7px;
+      }
+      .mv-tr-input,
+      .mv-tr-select {
+        width: 100%;
+        box-sizing: border-box;
+        background: #ffffff !important;
+        color: #111111 !important;
+        border: 1px solid #d4d4d4 !important;
+        border-radius: 0 !important;
+        padding: 12px 14px !important;
+        font-family: inherit;
+        font-size: 0.9rem;
+        outline: none;
+        box-shadow: none !important;
+        transition: border-color 0.18s ease;
+      }
+      .mv-tr-input::placeholder {
+        color: #a3a3a3;
+      }
+      .mv-tr-input:focus,
+      .mv-tr-select:focus {
+        border-color: #111111 !important;
+      }
+
       .mv-pass-wrap {
         position: relative;
         display: flex;
         align-items: center;
       }
-      .mv-pass-wrap input {
-        padding-right: 72px !important;
+      .mv-pass-wrap .mv-tr-input {
+        padding-right: 76px !important;
       }
       .mv-pass-toggle {
         position: absolute;
-        right: 10px;
+        right: 12px;
         background: none;
         border: none;
-        font-size: .72rem;
+        font-size: 0.72rem;
         font-weight: 600;
-        color: #57534e;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #525252;
         cursor: pointer;
       }
-      .mv-sec-question-box {
-        background: #faf9f6;
-        border: 1px solid #e2dcd0;
-        border-left: 3px solid #0abab5;
-        padding: 12px 14px;
-        margin-bottom: 14px;
-        font-size: .85rem;
-        color: #1c1917;
+      .mv-pass-toggle:hover {
+        color: #111111;
       }
+
+      .mv-tr-submit {
+        width: 100%;
+        padding: 14px 18px;
+        background: #111111;
+        color: #ffffff;
+        border: 1px solid #111111;
+        border-radius: 0;
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        margin-top: 6px;
+        transition: background 0.18s ease, color 0.18s ease;
+      }
+      .mv-tr-submit:hover:not(:disabled) {
+        background: #262626;
+      }
+      .mv-tr-submit:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+
+      .mv-tr-error {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        border-left: 3px solid #b91c1c;
+        color: #991b1b;
+        padding: 10px 12px;
+        font-size: 0.82rem;
+        margin: 0 0 14px;
+      }
+
+      .mv-sec-question-box {
+        background: #fafafa;
+        border: 1px solid #e5e5e5;
+        border-left: 3px solid #0abab5;
+        padding: 14px 16px;
+        margin-bottom: 18px;
+        font-size: 0.88rem;
+        color: #111111;
+      }
+
       .mv-link-btn {
         background: none;
         border: none;
         padding: 0;
-        font-size: .78rem;
-        color: #57534e;
+        font-size: 0.8rem;
+        color: #525252;
         text-decoration: underline;
+        text-underline-offset: 3px;
         cursor: pointer;
       }
       .mv-link-btn:hover {
         color: #111111;
       }
-      @media (max-width: 860px) {
+
+      .mv-tr-steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 16px;
+      }
+      .mv-tr-step-item {
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 12px;
+        align-items: start;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #ececec;
+      }
+      .mv-tr-step-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+      }
+      .mv-tr-step-num {
+        font-family: var(--fuente-serif, Georgia, serif);
+        font-size: 0.95rem;
+        color: #0e8a86;
+        font-weight: 600;
+        padding-top: 1px;
+      }
+      .mv-tr-step-title {
+        display: block;
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: #111111;
+        margin-bottom: 2px;
+      }
+      .mv-tr-step-desc {
+        font-size: 0.8rem;
+        color: #525252;
+        line-height: 1.5;
+      }
+
+      .mv-tr-concierge-box {
+        background: #ffffff;
+        border: 1px solid #e5e5e5;
+        padding: 18px 20px;
+      }
+
+      .mv-track-layout {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 32px;
+        align-items: start;
+      }
+      .mv-track-profile-box {
+        background: #fafafa;
+        border: 1px solid #e5e5e5;
+        border-top: 2px solid #111111;
+        padding: 28px 24px;
+      }
+      .mv-track-order-card {
+        background: #ffffff;
+        border: 1px solid #e5e5e5;
+        padding: 26px 28px;
+        margin-bottom: 18px;
+      }
+      .mv-track-badge {
+        display: inline-block;
+        padding: 5px 12px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        background: #f0fdfa;
+        color: #0e8a86;
+        border: 1px solid #bce3df;
+      }
+
+      @media (max-width: 900px) {
+        .mv-tr-split,
         .mv-track-layout {
           grid-template-columns: 1fr;
+        }
+        .mv-tr-panel-form,
+        .mv-tr-panel-info {
+          padding: 24px 20px;
         }
         .mv-track-nav-btn {
           border-left: none;
@@ -228,7 +446,11 @@
 
     const cuentaView = document.getElementById("vit-cuenta-view");
     const homeView = document.getElementById("vit-home-view");
-    const padre = (cuentaView && cuentaView.parentElement) || (homeView && homeView.parentElement) || document.getElementById("contenido") || document.body;
+    const padre =
+      (cuentaView && cuentaView.parentElement) ||
+      (homeView && homeView.parentElement) ||
+      document.getElementById("contenido") ||
+      document.body;
 
     view = document.createElement("section");
     view.id = "vit-rastreo-view";
@@ -247,9 +469,72 @@
     return view;
   }
 
+  function bloqueColumnaDerechaEditorial() {
+    return `
+      <aside class="mv-tr-panel-info" aria-label="Guía de seguimiento Movika">
+        <div>
+          <span class="mv-tr-kicker-aqua">
+            <span class="mv-track-nav-dot"></span>
+            ATELIER MOVIKA · PLATA LEY 925
+          </span>
+          <h3 class="mv-tr-panel-heading" style="font-size:1.3rem;">Tu pedido paso a paso</h3>
+          <p style="font-size:0.83rem;color:#525252;line-height:1.55;margin:0 0 20px;">
+            Cada pieza se prepara y verifica artesanalmente antes de tu entrega. Con tu cuenta puedes consultar tu avance en cualquier momento.
+          </p>
+
+          <ul class="mv-tr-steps">
+            <li class="mv-tr-step-item">
+              <span class="mv-tr-step-num">01</span>
+              <div>
+                <span class="mv-tr-step-title">Solicitud recibida</span>
+                <span class="mv-tr-step-desc">Registramos tu apartado con tu número de WhatsApp y confirmamos existencias.</span>
+              </div>
+            </li>
+            <li class="mv-tr-step-item">
+              <span class="mv-tr-step-num">02</span>
+              <div>
+                <span class="mv-tr-step-title">Preparación en atelier</span>
+                <span class="mv-tr-step-desc">Verificamos talla, brillo de Plata 925, bolsa de regalo y nota personalizada.</span>
+              </div>
+            </li>
+            <li class="mv-tr-step-item">
+              <span class="mv-tr-step-num">03</span>
+              <div>
+                <span class="mv-tr-step-title">Listo para entrega</span>
+                <span class="mv-tr-step-desc">Coordinamos punto de encuentro seguro en CDMX y Área Metropolitana.</span>
+              </div>
+            </li>
+            <li class="mv-tr-step-item">
+              <span class="mv-tr-step-num">04</span>
+              <div>
+                <span class="mv-tr-step-title">Entregado y comprobante PDF</span>
+                <span class="mv-tr-step-desc">Descarga tu comprobante digital de compra directamente desde tu historial.</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mv-tr-concierge-box">
+          <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#737373;margin-bottom:5px;">
+            ATENCIÓN PERSONALIZADA
+          </div>
+          <p style="font-size:0.82rem;color:#262626;line-height:1.5;margin:0 0 12px;">
+            ¿Necesitas ajustar la talla, fecha o punto de encuentro de un pedido activo?
+          </p>
+          <a href="https://wa.me/${WA_ATELIER}?text=${encodeURIComponent("Hola Movika Accesorios, me gustaría consultar información sobre mi pedido.")}"
+             target="_blank" rel="noopener"
+             class="pd-btn-light"
+             style="display:inline-flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;text-decoration:none;font-size:0.73rem;">
+            ESCRIBIR AL ATELIER POR WHATSAPP &nearr;
+          </a>
+        </div>
+      </aside>
+    `;
+  }
+
   async function cargarPedidosEnVista(contenedorLista, sesion) {
     const tel10 = ultimos10(sesion.whatsapp || sesion.identificador);
-    contenedorLista.innerHTML = `<p style="font-size:.86rem;color:#78716c;">Consultando tu historial y estado de pedidos...</p>`;
+    contenedorLista.innerHTML = `<div class="mv-track-order-card"><p style="font-size:.86rem;color:#525252;margin:0;">Consultando tu historial y estado de pedidos...</p></div>`;
 
     try {
       if (!window.clienteSupabase) throw new Error("Sin conexión");
@@ -262,8 +547,9 @@
       if (!lista.length) {
         contenedorLista.innerHTML = `
           <div class="mv-track-order-card">
-            <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.25rem;font-weight:400;margin:0 0 8px;">Aún no tienes pedidos registrados</h3>
-            <p style="margin:0 0 18px;font-size:.86rem;color:#57534e;line-height:1.6;">
+            <span class="mv-tr-kicker-aqua"><span class="mv-track-nav-dot"></span>HISTORIAL VACÍO</span>
+            <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.35rem;font-weight:400;margin:0 0 10px;color:#111111;">Aún no tienes pedidos registrados</h3>
+            <p style="margin:0 0 20px;font-size:.87rem;color:#525252;line-height:1.6;">
               Cuando realices una solicitud desde tu carrito con tu número <strong>${esc(tel10)}</strong>, aquí podrás seguir cada etapa de preparación y descargar tu comprobante en PDF.
             </p>
             <button type="button" class="pd-btn-solid" style="border-color:#111111;" id="mv-track-explorar">EXPLORAR COLECCIÓN</button>
@@ -289,39 +575,39 @@
         const card = document.createElement("article");
         card.className = "mv-track-order-card";
         card.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
             <div>
-              <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#78716c;">Folio de seguimiento</span>
-              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.3rem;font-weight:400;margin:2px 0 0;color:#1c1917;">${esc(item.folio)}</h3>
+              <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#737373;">Folio de seguimiento</span>
+              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.35rem;font-weight:400;margin:3px 0 0;color:#111111;">${esc(item.folio)}</h3>
             </div>
             <span class="mv-track-badge">${esc(item.estado)}</span>
           </div>
 
-          ${fechaStr ? `<div style="font-size:.78rem;color:#78716c;margin-top:6px;">Fecha: ${esc(fechaStr)}</div>` : ""}
+          ${fechaStr ? `<div style="font-size:.8rem;color:#737373;margin-top:6px;">Fecha de registro: ${esc(fechaStr)}</div>` : ""}
 
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0 8px;">
-            <div style="height:4px;background:${paso >= 1 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:4px;background:${paso >= 2 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:4px;background:${paso >= 3 ? "#0abab5" : "#e2dcd0"};"></div>
-            <div style="height:4px;background:${paso >= 4 ? "#0abab5" : "#e2dcd0"};"></div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0 10px;">
+            <div style="height:4px;background:${paso >= 1 ? "#0abab5" : "#e5e5e5"};"></div>
+            <div style="height:4px;background:${paso >= 2 ? "#0abab5" : "#e5e5e5"};"></div>
+            <div style="height:4px;background:${paso >= 3 ? "#0abab5" : "#e5e5e5"};"></div>
+            <div style="height:4px;background:${paso >= 4 ? "#0abab5" : "#e5e5e5"};"></div>
           </div>
-          <div style="font-size:.72rem;color:#57534e;display:flex;justify-content:space-between;margin-bottom:14px;">
+          <div style="font-size:.73rem;color:#525252;display:flex;justify-content:space-between;margin-bottom:16px;">
             <span>1. Recibido</span>
             <span>2. Preparando</span>
             <span>3. Listo para entrega</span>
             <span>4. Entregado</span>
           </div>
 
-          <div style="padding-top:12px;border-top:1px solid #ece7dd;font-size:.85rem;color:#292524;line-height:1.55;">
-            <strong>Detalle:</strong> ${esc(item.detalles || "Piezas en Plata Ley 925")}
+          <div style="padding-top:14px;border-top:1px solid #ececec;font-size:.86rem;color:#262626;line-height:1.6;">
+            <strong>Detalle de piezas:</strong> ${esc(item.detalles || "Piezas en Plata Ley 925")}
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;">
-            ${Number(item.total) > 0 ? `<strong style="font-size:1rem;color:#111111;">Total: $${Number(item.total).toLocaleString("es-MX")} MXN</strong>` : `<span></span>`}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;">
+            ${Number(item.total) > 0 ? `<strong style="font-size:1.05rem;color:#111111;">Total: $${Number(item.total).toLocaleString("es-MX")} MXN</strong>` : `<span></span>`}
             ${
               item.tipo === "pedido"
-                ? `<button type="button" class="pd-btn-solid mv-dl-client-pdf" style="border-color:#111111;padding:9px 14px;font-size:.73rem;">DESCARGAR COMPROBANTE PDF</button>`
-                : `<span style="font-size:.76rem;color:#78716c;">En validación de disponibilidad por WhatsApp</span>`
+                ? `<button type="button" class="pd-btn-solid mv-dl-client-pdf" style="border-color:#111111;padding:10px 16px;font-size:.73rem;">DESCARGAR COMPROBANTE PDF</button>`
+                : `<span style="font-size:.78rem;color:#737373;">En validación de disponibilidad por WhatsApp</span>`
             }
           </div>
         `;
@@ -338,7 +624,7 @@
     } catch (_) {
       contenedorLista.innerHTML = `
         <div class="mv-track-order-card">
-          <p style="margin:0;font-size:.85rem;color:#b91c1c;">No se pudo consultar tu historial en este momento. Intenta actualizar en unos segundos.</p>
+          <p style="margin:0;font-size:.86rem;color:#b91c1c;">No se pudo consultar tu historial en este momento. Intenta actualizar en unos segundos.</p>
         </div>
       `;
     }
@@ -359,47 +645,55 @@
           <button type="button" class="pd-pill-btn" id="mv-rec-back-login">&larr; Volver a iniciar sesión</button>
         </div>
 
-        <div class="pd-account-card">
-          <p style="font-size:.85rem;color:#57534e;line-height:1.55;margin:0 0 18px;">
-            Recupera el acceso a tu cuenta al instante respondiendo la <strong>pregunta de seguridad</strong> que elegiste al registrarte.
-          </p>
+        <div class="mv-tr-split">
+          <div class="mv-tr-panel-form">
+            <div>
+              <span class="mv-tr-kicker-aqua"><span class="mv-track-nav-dot"></span>VERIFICACIÓN DE SEGURIDAD</span>
+              <h3 class="mv-tr-panel-heading">Recupera tu acceso al instante</h3>
+              <p class="mv-tr-panel-sub">
+                Ingresa tu WhatsApp registrado y responde la pregunta de seguridad que configuraste al crear tu cuenta.
+              </p>
 
-          <form id="mv-rec-step1" class="formulario" novalidate>
-            <div class="grupo">
-              <label for="mv-rec-wa" class="etiqueta">Tu WhatsApp registrado (10 dígitos)</label>
-              <input id="mv-rec-wa" type="tel" inputmode="numeric" maxlength="15" class="campo" placeholder="Ej. 5512345678" required />
+              <form id="mv-rec-step1" novalidate>
+                <div class="mv-tr-field">
+                  <label for="mv-rec-wa" class="mv-tr-label">Tu WhatsApp registrado (10 dígitos)</label>
+                  <input id="mv-rec-wa" type="tel" inputmode="numeric" maxlength="15" class="mv-tr-input" placeholder="Ej. 5512345678" required />
+                </div>
+                <p id="mv-rec-err1" role="alert" hidden class="mv-tr-error"></p>
+                <button type="submit" id="mv-rec-btn1" class="mv-tr-submit">
+                  CONTINUAR CON MI PREGUNTA DE SEGURIDAD
+                </button>
+              </form>
+
+              <form id="mv-rec-step2" novalidate hidden>
+                <div class="mv-sec-question-box">
+                  <div style="font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:#0e8a86;font-weight:700;margin-bottom:4px;" id="mv-rec-saludo"></div>
+                  <strong id="mv-rec-pregunta-texto"></strong>
+                </div>
+
+                <div class="mv-tr-field">
+                  <label for="mv-rec-resp" class="mv-tr-label">Tu respuesta secreta</label>
+                  <input id="mv-rec-resp" type="text" class="mv-tr-input" placeholder="Escribe tu respuesta" required />
+                </div>
+
+                <div class="mv-tr-field">
+                  <label for="mv-rec-newpass" class="mv-tr-label">Nueva contraseña</label>
+                  <div class="mv-pass-wrap">
+                    <input id="mv-rec-newpass" type="password" minlength="4" maxlength="40" class="mv-tr-input" placeholder="Mínimo 4 caracteres" required />
+                    <button type="button" class="mv-pass-toggle" id="mv-rec-toggle">Mostrar</button>
+                  </div>
+                </div>
+
+                <p id="mv-rec-err2" role="alert" hidden class="mv-tr-error"></p>
+
+                <button type="submit" id="mv-rec-btn2" class="mv-tr-submit">
+                  GUARDAR CONTRASEÑA Y ENTRAR
+                </button>
+              </form>
             </div>
-            <p id="mv-rec-err1" role="alert" hidden class="mensaje mensaje-error"></p>
-            <button type="submit" id="mv-rec-btn1" class="pd-btn-solid" style="width:100%;border-color:#111111;">
-              CONTINUAR CON MI PREGUNTA DE SEGURIDAD
-            </button>
-          </form>
+          </div>
 
-          <form id="mv-rec-step2" class="formulario" novalidate hidden>
-            <div class="mv-sec-question-box">
-              <div style="font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:#0e8a86;font-weight:700;margin-bottom:4px;" id="mv-rec-saludo"></div>
-              <strong id="mv-rec-pregunta-texto"></strong>
-            </div>
-
-            <div class="grupo">
-              <label for="mv-rec-resp" class="etiqueta">Tu respuesta secreta</label>
-              <input id="mv-rec-resp" type="text" class="campo" placeholder="Escribe tu respuesta" required />
-            </div>
-
-            <div class="grupo">
-              <label for="mv-rec-newpass" class="etiqueta">Nueva contraseña</label>
-              <div class="mv-pass-wrap">
-                <input id="mv-rec-newpass" type="password" minlength="4" maxlength="40" class="campo" placeholder="Mínimo 4 caracteres" required />
-                <button type="button" class="mv-pass-toggle" id="mv-rec-toggle">Mostrar</button>
-              </div>
-            </div>
-
-            <p id="mv-rec-err2" role="alert" hidden class="mensaje mensaje-error"></p>
-
-            <button type="submit" id="mv-rec-btn2" class="pd-btn-solid" style="width:100%;border-color:#111111;">
-              GUARDAR CONTRASEÑA Y ENTRAR
-            </button>
-          </form>
+          ${bloqueColumnaDerechaEditorial()}
         </div>
       </div>
     `;
@@ -556,10 +850,10 @@
 
           <div class="mv-track-layout">
             <aside class="mv-track-profile-box">
-              <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#78716c;">Sesión verificada</span>
-              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.3rem;font-weight:400;margin:6px 0 4px;">${esc(sesion.nombre)}</h3>
-              <p style="font-size:.84rem;color:#57534e;margin:0 0 18px;">WhatsApp: <strong>${esc(tel10)}</strong></p>
-              <div style="display:grid;gap:9px;">
+              <span class="mv-tr-kicker-aqua"><span class="mv-track-nav-dot"></span>SESIÓN VERIFICADA</span>
+              <h3 style="font-family:var(--fuente-serif, Georgia, serif);font-size:1.4rem;font-weight:400;margin:4px 0 6px;color:#111111;">${esc(sesion.nombre)}</h3>
+              <p style="font-size:.86rem;color:#525252;margin:0 0 22px;">WhatsApp: <strong style="color:#111111;">${esc(tel10)}</strong></p>
+              <div style="display:grid;gap:10px;">
                 <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" id="mv-track-refresh">ACTUALIZAR ESTADO</button>
                 <button type="button" class="pd-btn-light" style="width:100%;" id="mv-track-logout">CERRAR SESIÓN</button>
               </div>
@@ -604,60 +898,68 @@
           <button type="button" class="pd-pill-btn" id="mv-track-back-home">&larr; Volver al inicio</button>
         </div>
 
-        <div class="pd-account-card">
-          <p style="font-size:.85rem;color:#57534e;line-height:1.55;margin:0 0 16px;">
-            Inicia sesión con tu <strong>WhatsApp</strong> y tu <strong>contraseña</strong> para consultar el estado de tus pedidos y descargar tus comprobantes en PDF. Si es tu primera vez, crea tu cuenta aquí mismo.
-          </p>
+        <div class="mv-tr-split">
+          <div class="mv-tr-panel-form">
+            <div>
+              <span class="mv-tr-kicker-aqua"><span class="mv-track-nav-dot"></span>PORTAL DE CLIENTES</span>
+              <h3 class="mv-tr-panel-heading" id="mv-tr-form-heading">Consulta el estado de tu compra</h3>
+              <p class="mv-tr-panel-sub">
+                Inicia sesión con tu <strong>WhatsApp</strong> y tu <strong>contraseña</strong> para revisar el progreso de tus piezas y descargar tus comprobantes en PDF.
+              </p>
 
-          <div class="pd-account-tabs">
-            <button type="button" class="pd-pill-btn activo" id="mv-tr-tab-login">Iniciar sesión</button>
-            <button type="button" class="pd-pill-btn" id="mv-tr-tab-reg">Crear cuenta</button>
+              <div class="mv-tr-tabs">
+                <button type="button" class="mv-tr-tab activo" id="mv-tr-tab-login">Iniciar sesión</button>
+                <button type="button" class="mv-tr-tab" id="mv-tr-tab-reg">Crear cuenta</button>
+              </div>
+
+              <form id="mv-tr-auth-form" novalidate>
+                <div class="mv-tr-field" id="mv-tr-grupo-nombre" hidden>
+                  <label for="mv-tr-nombre" class="mv-tr-label">Tu nombre completo</label>
+                  <input id="mv-tr-nombre" type="text" class="mv-tr-input" placeholder="Ej. Sofía Hernández" />
+                </div>
+
+                <div class="mv-tr-field">
+                  <label for="mv-tr-wa" class="mv-tr-label">WhatsApp (10 dígitos)</label>
+                  <input id="mv-tr-wa" type="tel" inputmode="numeric" maxlength="15" class="mv-tr-input" placeholder="Ej. 5512345678" required />
+                </div>
+
+                <div class="mv-tr-field">
+                  <label for="mv-tr-pass" class="mv-tr-label">Contraseña</label>
+                  <div class="mv-pass-wrap">
+                    <input id="mv-tr-pass" type="password" minlength="4" maxlength="40" class="mv-tr-input" placeholder="Tu contraseña" required />
+                    <button type="button" class="mv-pass-toggle" id="mv-tr-toggle-pass">Mostrar</button>
+                  </div>
+                </div>
+
+                <div id="mv-tr-grupo-seguridad" hidden>
+                  <div class="mv-tr-field">
+                    <label for="mv-tr-pregunta" class="mv-tr-label">Pregunta de seguridad (recuperación 24/7)</label>
+                    <select id="mv-tr-pregunta" class="mv-tr-select">
+                      ${opcionesPreguntas}
+                    </select>
+                  </div>
+                  <div class="mv-tr-field">
+                    <label for="mv-tr-respuesta" class="mv-tr-label">Tu respuesta secreta</label>
+                    <input id="mv-tr-respuesta" type="text" class="mv-tr-input" placeholder="Ej. Max" />
+                  </div>
+                </div>
+
+                <p id="mv-tr-error" role="alert" hidden class="mv-tr-error"></p>
+
+                <button type="submit" id="mv-tr-submit" class="mv-tr-submit">
+                  INICIAR SESIÓN Y VER MIS PEDIDOS
+                </button>
+              </form>
+            </div>
+
+            <div style="margin-top:20px;padding-top:16px;border-top:1px solid #f0f0f0;text-align:center;" id="mv-tr-forgot-wrap">
+              <button type="button" class="mv-link-btn" id="mv-tr-forgot-btn">
+                ¿Olvidaste tu contraseña? Restablécela aquí al instante
+              </button>
+            </div>
           </div>
 
-          <form id="mv-tr-auth-form" class="formulario" novalidate>
-            <div class="grupo" id="mv-tr-grupo-nombre" hidden>
-              <label for="mv-tr-nombre" class="etiqueta">Tu nombre completo</label>
-              <input id="mv-tr-nombre" type="text" class="campo" placeholder="Ej. Sofía Hernández" />
-            </div>
-
-            <div class="grupo">
-              <label for="mv-tr-wa" class="etiqueta">WhatsApp (10 dígitos)</label>
-              <input id="mv-tr-wa" type="tel" inputmode="numeric" maxlength="15" class="campo" placeholder="Ej. 5512345678" required />
-            </div>
-
-            <div class="grupo">
-              <label for="mv-tr-pass" class="etiqueta">Contraseña</label>
-              <div class="mv-pass-wrap">
-                <input id="mv-tr-pass" type="password" minlength="4" maxlength="40" class="campo" placeholder="Tu contraseña" required />
-                <button type="button" class="mv-pass-toggle" id="mv-tr-toggle-pass">Mostrar</button>
-              </div>
-            </div>
-
-            <div id="mv-tr-grupo-seguridad" hidden>
-              <div class="grupo">
-                <label for="mv-tr-pregunta" class="etiqueta">Pregunta de seguridad (para recuperar acceso 24/7)</label>
-                <select id="mv-tr-pregunta" class="campo">
-                  ${opcionesPreguntas}
-                </select>
-              </div>
-              <div class="grupo">
-                <label for="mv-tr-respuesta" class="etiqueta">Tu respuesta secreta</label>
-                <input id="mv-tr-respuesta" type="text" class="campo" placeholder="Ej. Max" />
-              </div>
-            </div>
-
-            <p id="mv-tr-error" role="alert" hidden class="mensaje mensaje-error"></p>
-
-            <button type="submit" id="mv-tr-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
-              INICIAR SESIÓN Y VER MIS PEDIDOS
-            </button>
-          </form>
-
-          <div style="margin-top:16px;text-align:center;" id="mv-tr-forgot-wrap">
-            <button type="button" class="mv-link-btn" id="mv-tr-forgot-btn">
-              ¿Olvidaste tu contraseña? Restablécela aquí al instante
-            </button>
-          </div>
+          ${bloqueColumnaDerechaEditorial()}
         </div>
       </div>
     `;
@@ -674,6 +976,7 @@
 
     const tabLogin = view.querySelector("#mv-tr-tab-login");
     const tabReg = view.querySelector("#mv-tr-tab-reg");
+    const headingForm = view.querySelector("#mv-tr-form-heading");
     const grupoNombre = view.querySelector("#mv-tr-grupo-nombre");
     const grupoSeguridad = view.querySelector("#mv-tr-grupo-seguridad");
     const forgotWrap = view.querySelector("#mv-tr-forgot-wrap");
@@ -692,6 +995,7 @@
       modoRegistro = esReg;
       tabLogin.classList.toggle("activo", !esReg);
       tabReg.classList.toggle("activo", esReg);
+      headingForm.textContent = esReg ? "Crea tu cuenta personal Movika" : "Consulta el estado de tu compra";
       grupoNombre.hidden = !esReg;
       grupoSeguridad.hidden = !esReg;
       forgotWrap.hidden = esReg;
@@ -809,7 +1113,6 @@
       }
     );
 
-    // Limpiar subrayado activo de cualquier categoria previa (Anillos, Pulseras, etc.)
     document.querySelectorAll(".pd-cat-bar .activa, .pd-cat-bar .activo, [data-abrir-cat].activa").forEach((b) => {
       if (b.id !== "mv-track-nav-btn") b.classList.remove("activa", "activo");
     });
