@@ -261,4 +261,97 @@
     const obs = new MutationObserver(optimizarImagenesDOM);
     obs.observe(document.body, { childList: true, subtree: true });
   }
+
+  // 5. Modo Auditoria: desvio total de WhatsApp por sesion (?test_wa=5621024866)
+  (function configurarDesvioWhatsAppPrueba() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const paramWa = params.get("test_wa");
+      if (paramWa === "off" || paramWa === "0") {
+        sessionStorage.removeItem("movika_test_wa");
+      } else if (paramWa) {
+        const digitos = paramWa.replace(/\D/g, "");
+        const tel10 = digitos.length >= 10 ? digitos.slice(-10) : "";
+        if (tel10.length === 10) {
+          sessionStorage.setItem("movika_test_wa", "52" + tel10);
+        }
+      }
+
+      const testWa = sessionStorage.getItem("movika_test_wa");
+      if (!testWa) return;
+
+      const reescribirUrlWa = (url) => {
+        const s = String(url || "");
+        if (!/(?:wa\.me\/|api\.whatsapp\.com\/send)/i.test(s)) return s;
+        return s
+          .replace(/(wa\.me\/)\d+/i, "$1" + testWa)
+          .replace(/([?&]phone=)\d+/i, "$1" + testWa);
+      };
+
+      const origOpen = window.open;
+      window.open = function (url, ...rest) {
+        return origOpen.call(this, reescribirUrlWa(url), ...rest);
+      };
+
+      const origAnchorClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        const href = this.getAttribute("href");
+        if (href) {
+          const nuevo = reescribirUrlWa(href);
+          if (nuevo !== href) this.setAttribute("href", nuevo);
+        }
+        return origAnchorClick.apply(this, arguments);
+      };
+
+      const actualizarEnlacesWa = () => {
+        document.querySelectorAll('a[href*="wa.me/"], a[href*="api.whatsapp.com/send"]').forEach((a) => {
+          const actual = a.getAttribute("href");
+          const nuevo = reescribirUrlWa(actual);
+          if (nuevo !== actual) a.setAttribute("href", nuevo);
+        });
+      };
+
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest('a[href*="wa.me/"], a[href*="api.whatsapp.com/send"]');
+        if (a) a.setAttribute("href", reescribirUrlWa(a.getAttribute("href")));
+      }, true);
+
+      const montarIndicadorAuditoria = () => {
+        if (!document.body || document.getElementById("mv-audit-wa-pill")) return;
+        const pill = document.createElement("div");
+        pill.id = "mv-audit-wa-pill";
+        pill.style.cssText = [
+          "position:fixed", "top:10px", "right:10px", "z-index:99999",
+          "background:#111111", "color:#ffffff", "border:1px solid #0abab5",
+          "border-radius:999px", "padding:5px 12px", "font:600 11px system-ui,sans-serif",
+          "display:inline-flex", "align-items:center", "gap:8px",
+          "box-shadow:0 6px 18px rgba(0,0,0,.18)"
+        ].join(";");
+        pill.innerHTML = `<span>Modo Prueba WA: ${testWa.slice(-10)}</span><button type="button" id="mv-audit-wa-off" style="background:#0abab5;color:#111;border:none;border-radius:999px;padding:2px 8px;font-weight:700;font-size:10px;cursor:pointer;">Salir</button>`;
+        document.body.appendChild(pill);
+        pill.querySelector("#mv-audit-wa-off").addEventListener("click", () => {
+          sessionStorage.removeItem("movika_test_wa");
+          pill.remove();
+          const u = new URL(window.location.href);
+          u.searchParams.delete("test_wa");
+          window.location.href = u.toString();
+        });
+      };
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => {
+          actualizarEnlacesWa();
+          montarIndicadorAuditoria();
+        });
+      } else {
+        actualizarEnlacesWa();
+        montarIndicadorAuditoria();
+      }
+
+      new MutationObserver(actualizarEnlacesWa).observe(document.documentElement, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ["href"]
+      });
+    } catch (_) {}
+  })();
+
 })();
