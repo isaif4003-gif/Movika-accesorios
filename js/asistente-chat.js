@@ -573,18 +573,67 @@
         return;
       }
 
+      const preguntasHtml = [
+        "¿Cuál es el nombre de tu primera mascota?",
+        "¿Cuál es tu color favorito?",
+        "¿En qué ciudad naciste?",
+        "¿Cuál es el segundo nombre de tu mamá?",
+        "¿Cuál es tu comida favorita?"
+      ].map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+
       box.innerHTML = `
-        <div style="font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#111111;">
-          Verifica tu cuenta aquí
+        <div style="display:grid;grid-template-columns:1fr 1fr;border:1px solid #111111;border-radius:6px;overflow:hidden;">
+          <button type="button" data-chat-tab="login" style="padding:7px 8px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:none;background:#111111;color:#ffffff;cursor:pointer;">Iniciar sesión</button>
+          <button type="button" data-chat-tab="reg" style="padding:7px 8px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:none;background:#ffffff;color:#111111;cursor:pointer;">Crear cuenta</button>
         </div>
+
         <form class="mv-chat-login-form" style="display:flex;flex-direction:column;gap:7px;">
+          <div data-chat-reg-only="1" style="display:none;flex-direction:column;gap:7px;">
+            <input type="text" class="mv-widget-input" name="nombre" placeholder="Tu nombre completo" />
+          </div>
           <input type="tel" inputmode="numeric" maxlength="15" class="mv-widget-input" name="wa" placeholder="WhatsApp (10 dígitos)" required />
-          <input type="password" maxlength="40" class="mv-widget-input" name="pass" placeholder="Tu contraseña" required />
-          <div class="mv-chat-login-err" style="display:none;font-size:.75rem;color:#b91c1c;"></div>
-          <button type="submit" class="mv-owner-btn">Consultar mi pedido</button>
+          <input type="password" maxlength="40" class="mv-widget-input" name="pass" placeholder="Contraseña (mín. 4 caracteres)" required />
+          <div data-chat-reg-seg="1" style="display:none;flex-direction:column;gap:7px;">
+            <select class="mv-widget-input" name="pregunta" aria-label="Pregunta de seguridad">${preguntasHtml}</select>
+            <input type="text" class="mv-widget-input" name="respuesta" placeholder="Respuesta secreta (para recuperar clave)" />
+          </div>
+          <div class="mv-chat-login-err" style="display:none;font-size:.75rem;color:#b91c1c;line-height:1.4;"></div>
+          <button type="button" class="mv-owner-btn sec mv-chat-switch-reg" style="display:none;font-size:.72rem;">Crear cuenta con este número →</button>
+          <button type="submit" class="mv-owner-btn" data-chat-submit="1">Consultar mi pedido</button>
         </form>
         <button type="button" class="mv-owner-btn sec" data-ir-tab-rastreo="1">Ir a la pestaña Rastrear pedido →</button>
       `;
+
+      let modoRegistro = false;
+      const tabLogin = box.querySelector('[data-chat-tab="login"]');
+      const tabReg = box.querySelector('[data-chat-tab="reg"]');
+      const regOnly = box.querySelector('[data-chat-reg-only="1"]');
+      const regSeg = box.querySelector('[data-chat-reg-seg="1"]');
+      const form = box.querySelector(".mv-chat-login-form");
+      const errEl = box.querySelector(".mv-chat-login-err");
+      const switchRegBtn = box.querySelector(".mv-chat-switch-reg");
+      const submitBtn = box.querySelector('[data-chat-submit="1"]');
+
+      function cambiarModoChat(esReg) {
+        modoRegistro = esReg;
+        tabLogin.style.background = esReg ? "#ffffff" : "#111111";
+        tabLogin.style.color = esReg ? "#111111" : "#ffffff";
+        tabReg.style.background = esReg ? "#111111" : "#ffffff";
+        tabReg.style.color = esReg ? "#ffffff" : "#111111";
+        regOnly.style.display = esReg ? "flex" : "none";
+        regSeg.style.display = esReg ? "flex" : "none";
+        switchRegBtn.style.display = "none";
+        errEl.style.display = "none";
+        submitBtn.textContent = esReg ? "Crear cuenta y ver pedidos" : "Consultar mi pedido";
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+      }
+
+      tabLogin.addEventListener("click", () => cambiarModoChat(false));
+      tabReg.addEventListener("click", () => cambiarModoChat(true));
+      switchRegBtn.addEventListener("click", () => {
+        cambiarModoChat(true);
+        form.nombre.focus();
+      });
 
       box.querySelector("[data-ir-tab-rastreo]").addEventListener("click", () => {
         panel.classList.remove("abierto");
@@ -593,23 +642,70 @@
         }
       });
 
-      const form = box.querySelector(".mv-chat-login-form");
-      const errEl = box.querySelector(".mv-chat-login-err");
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         errEl.style.display = "none";
+        switchRegBtn.style.display = "none";
+
         const tel10 = ultimos10(form.wa.value);
         const pass = String(form.pass.value || "").trim();
 
         if (tel10.length !== 10 || pass.length < 4) {
-          errEl.textContent = "Ingresa tu WhatsApp (10 dígitos) y tu contraseña.";
+          errEl.textContent = "Ingresa tu WhatsApp (10 dígitos) y una contraseña de al menos 4 caracteres.";
           errEl.style.display = "block";
           return;
         }
 
-        const btn = form.querySelector("button[type='submit']");
-        btn.disabled = true;
-        btn.textContent = "Verificando...";
+        if (modoRegistro) {
+          const nombre = String(form.nombre.value || "").trim();
+          const pregunta = String(form.pregunta.value || "").trim();
+          const respuesta = String(form.respuesta.value || "").trim();
+
+          if (nombre.length < 2) {
+            errEl.textContent = "Escribe tu nombre completo para crear tu cuenta.";
+            errEl.style.display = "block";
+            return;
+          }
+          if (respuesta.length < 2) {
+            errEl.textContent = "Escribe una respuesta secreta para recuperar tu contraseña si la olvidas.";
+            errEl.style.display = "block";
+            return;
+          }
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Creando cuenta...";
+          try {
+            if (window.clienteSupabase) {
+              const { data, error } = await window.clienteSupabase.rpc("registrar_cuenta_cliente", {
+                p_nombre: nombre,
+                p_whatsapp: tel10,
+                p_password: pass,
+                p_pregunta: pregunta,
+                p_respuesta: respuesta
+              });
+              if (error) throw error;
+              if (!data || data.ok === false) {
+                errEl.textContent = (data && data.error) || "No se pudo crear la cuenta.";
+                errEl.style.display = "block";
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Crear cuenta y ver pedidos";
+                return;
+              }
+            }
+            guardarSesionChat({ nombre, whatsapp: tel10, pin: pass });
+            box.innerHTML = `<div class="mv-chat-orders-out"></div>`;
+            consultarYMostrarPedidosEnChat(tel10, box.querySelector(".mv-chat-orders-out"));
+          } catch (_) {
+            errEl.textContent = "No se pudo crear la cuenta en este momento. Intenta en la pestaña Rastrear pedido.";
+            errEl.style.display = "block";
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Crear cuenta y ver pedidos";
+          }
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Verificando...";
 
         try {
           let nombre = "Cliente Movika";
@@ -620,10 +716,14 @@
             });
             if (error) throw error;
             if (!data || data.ok === false) {
-              errEl.textContent = (data && data.error) || "WhatsApp o contraseña incorrectos.";
+              const msgErr = (data && data.error) || "WhatsApp o contraseña incorrectos.";
+              errEl.textContent = msgErr;
               errEl.style.display = "block";
-              btn.disabled = false;
-              btn.textContent = "Consultar mi pedido";
+              if (/no encontramos|no existe/i.test(msgErr)) {
+                switchRegBtn.style.display = "inline-flex";
+              }
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Consultar mi pedido";
               return;
             }
             nombre = (data.cuenta && data.cuenta.nombre) || nombre;
@@ -635,8 +735,8 @@
         } catch (_) {
           errEl.textContent = "No se pudo verificar en este momento. Intenta en la pestaña Rastrear pedido.";
           errEl.style.display = "block";
-          btn.disabled = false;
-          btn.textContent = "Consultar mi pedido";
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Consultar mi pedido";
         }
       });
 
