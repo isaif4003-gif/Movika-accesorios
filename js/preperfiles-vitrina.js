@@ -379,10 +379,25 @@
     }, true);
   }
 
+  function navegarASeccionClientes() {
+    const btnMenu =
+      document.querySelector('#menu [data-vista="clientes"], aside [data-vista="clientes"], [data-ir="clientes"]') ||
+      Array.from(document.querySelectorAll("#menu button, aside button, aside a, nav button, nav a")).find(
+        (el) => /clientes/i.test(el.textContent || "")
+      );
+    if (btnMenu) {
+      btnMenu.click();
+      const sidebar = document.getElementById("barra-lateral");
+      if (sidebar) sidebar.classList.remove("abierta");
+      return;
+    }
+    if (window.UI && typeof window.UI.navegar === "function") {
+      window.UI.navegar("clientes");
+    }
+  }
+
   function actualizarBadgeSidebar(cantidad) {
-    const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
-      (el) => /\bclientes\b/i.test(el.textContent || "")
-    );
+    const navClientes = document.querySelector('#menu [data-vista="clientes"], aside [data-vista="clientes"]') || Array.from(document.querySelectorAll("#menu button, aside button, aside a, nav button, nav a")).find((el) => /clientes/i.test(el.textContent || ""));
     if (!navClientes) return;
     let pill = navClientes.querySelector(".mv-nav-pill");
     if (cantidad > 0) {
@@ -479,12 +494,7 @@
 
       const goBtn = box.querySelector("#mv-go-clientes-btn");
       if (goBtn) {
-        goBtn.addEventListener("click", () => {
-          const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
-            (el) => /\bclientes\b/i.test(el.textContent || "")
-          );
-          if (navClientes) navClientes.click();
-        });
+        goBtn.addEventListener("click", navegarASeccionClientes);
       }
 
       box.querySelector(`#mv-adm-refresh-${modoVista}`).addEventListener("click", () =>
@@ -655,17 +665,19 @@
       }
 
       inyectarEstilosPreperfil();
-      const mainArea = document.querySelector("main") ||
-        document.querySelector(".contenido") ||
-        document.getElementById("app") ||
-        document.body;
-
+      const workspace = document.querySelector(".workspace");
+      const mainContenido = document.getElementById("contenido") || document.querySelector("main");
       let bar = document.getElementById("mv-global-preclientes-bar");
       if (!bar) {
         bar = document.createElement("div");
         bar.id = "mv-global-preclientes-bar";
         bar.className = "mv-global-strip";
-        mainArea.prepend(bar);
+        bar.style.cssText = "width:100%;box-sizing:border-box;margin:14px 0 0;border-radius:10px;";
+        if (workspace && mainContenido) {
+          workspace.insertBefore(bar, mainContenido);
+        } else {
+          (mainContenido || document.body).prepend(bar);
+        }
       }
 
       const nombres = lista.slice(0, 3).map((s) => s.nombre).join(", ") + (lista.length > 3 ? "..." : "");
@@ -680,12 +692,7 @@
         <button type="button" class="mv-global-strip-btn" id="mv-global-go-clientes">Revisar pre-clientes →</button>
       `;
 
-      bar.querySelector("#mv-global-go-clientes").addEventListener("click", () => {
-        const navClientes = Array.from(document.querySelectorAll("aside button, aside a, nav button, nav a")).find(
-          (el) => /\bclientes\b/i.test(el.textContent || "")
-        );
-        if (navClientes) navClientes.click();
-      });
+      bar.querySelector("#mv-global-go-clientes").addEventListener("click", navegarASeccionClientes);
     } catch (_) {}
   }
   window.__mvActualizarBarraGlobalAdmin = actualizarBarraGlobalOtrasVistas;

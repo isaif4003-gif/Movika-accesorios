@@ -1635,7 +1635,8 @@
                 Tu Lista de deseos (${deseos.length} ${deseos.length === 1 ? "pieza" : "piezas"}) y tu carrito están guardados en esta cuenta.
               </p>
               <div style="display:grid;gap:10px;">
-                <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" id="acc-ir-deseos">
+                <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" onclick="if(window.__mvAbrirVistaRastreo)window.__mvAbrirVistaRastreo();">MIS PEDIDOS Y RASTREO</button>
+                <button type="button" class="pd-btn-light" style="width:100%;" id="acc-ir-deseos">
                   VER MI LISTA DE DESEOS (${deseos.length})
                 </button>
                 <button type="button" class="pd-btn-light" style="width:100%;" id="acc-cerrar-sesion">
@@ -1690,13 +1691,13 @@
               </div>
 
               <div class="grupo">
-                <label for="acc-id" class="etiqueta">Correo electrónico o WhatsApp (10 dígitos)</label>
-                <input id="acc-id" type="text" class="campo" placeholder="Ej. sofia@correo.com o 5512345678">
+                <label for="acc-id" class="etiqueta">WhatsApp (10 dígitos)</label>
+                <input id="acc-id" type="tel" inputmode="numeric" maxlength="15" class="campo" placeholder="Ej. 5512345678">
               </div>
 
               <div class="grupo">
-                <label for="acc-pin" class="etiqueta">PIN de acceso (4 dígitos)</label>
-                <input id="acc-pin" type="password" inputmode="numeric" maxlength="6" class="campo" placeholder="••••">
+                <label for="acc-pin" class="etiqueta">Contraseña</label>
+                <input id="acc-pin" type="password" minlength="4" maxlength="40" class="campo" placeholder="Tu contraseña (mínimo 4 caracteres)">
               </div>
 
               <p id="acc-error" role="alert" hidden class="mensaje mensaje-error"></p>
@@ -1732,57 +1733,105 @@
         errBox.hidden = true;
 
         const nombre = (cuentaView.querySelector("#acc-nombre").value || "").trim();
-        const identificador = normalizarIdentificadorCuenta(cuentaView.querySelector("#acc-id").value);
+        const rawDigits = (cuentaView.querySelector("#acc-id").value || "").replace(/\D/g, "");
+        const identificador = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
         const pin = (cuentaView.querySelector("#acc-pin").value || "").trim();
 
-        if (!identificador || identificador.length < 5) {
-          errBox.textContent = "Ingresa un correo válido o tu WhatsApp a 10 dígitos.";
+        if (identificador.length !== 10) {
+          errBox.textContent = "Ingresa tu número de WhatsApp válido de 10 dígitos.";
           errBox.hidden = false;
           return;
         }
         if (pin.length < 4) {
-          errBox.textContent = "Ingresa un PIN de al menos 4 dígitos.";
+          errBox.textContent = "Escribe una contraseña de al menos 4 caracteres.";
           errBox.hidden = false;
           return;
         }
 
+        btnSubmit.disabled = true;
         const cuentasLocales = leerStorageJSON(STORAGE_CUENTAS, {});
-        const cuentaNube = await cargarCuentaNube(identificador, pin);
+        let cuentaNube = null;
+        try {
+          cuentaNube = await cargarCuentaNube(identificador, pin);
+        } catch (_) {}
         let cuentaEncontrada = cuentaNube || cuentasLocales[identificador] || null;
 
         if (modoRegistro) {
-          if (!nombre) {
-            errBox.textContent = "Escribe tu nombre para crear tu cuenta.";
+          if (nombre.length < 2) {
+            btnSubmit.disabled = false;
+            errBox.textContent = "Escribe tu nombre completo para crear tu cuenta.";
             errBox.hidden = false;
             return;
           }
-          if (cuentaEncontrada && cuentaEncontrada.pin !== pin) {
-            errBox.textContent = "Esa cuenta ya existe. Inicia sesión con tu PIN.";
-            errBox.hidden = false;
-            return;
+          if (window.clienteSupabase) {
+            try {
+              const { data: rpcReg } = await window.clienteSupabase.rpc("registrar_cuenta_cliente", {
+                p_nombre: nombre,
+                p_whatsapp: identificador,
+                p_password: pin
+              });
+              if (rpcReg && rpcReg.ok === false) {
+                btnSubmit.disabled = false;
+                errBox.textContent = rpcReg.error || "No se pudo crear la cuenta.";
+                errBox.hidden = false;
+                return;
+              }
+            } catch (_) {}
           }
           usuarioActual = {
             identificador,
+            whatsapp: identificador,
             nombre,
             pin,
             deseos: cuentaEncontrada ? cuentaEncontrada.deseos || [] : [],
             carrito: cuentaEncontrada ? cuentaEncontrada.carrito || [] : [],
           };
         } else {
-          if (!cuentaEncontrada) {
+          let loginRpcOk = false;
+          let nombreRpc = "";
+          if (window.clienteSupabase) {
+            try {
+              const { data: rpcLog } = await window.clienteSupabase.rpc("iniciar_sesion_cliente", {
+                p_whatsapp: identificador,
+                p_password: pin
+              });
+              if (rpcLog && rpcLog.ok) {
+                loginRpcOk = true;
+                nombreRpc = (rpcLog.cuenta && rpcLog.cuenta.nombre) || "";
+              } else if (rpcLog && rpcLog.ok === false && !cuentaEncontrada) {
+                btnSubmit.disabled = false;
+                errBox.textContent = rpcLog.error || "Datos incorrectos.";
+                errBox.hidden = false;
+                return;
+              }
+            } catch (_) {}
+          }
+
+          if (!loginRpcOk && !cuentaEncontrada) {
+            btnSubmit.disabled = false;
             setModo(true);
-            errBox.textContent = "No encontramos esa cuenta aún. Escribe tu nombre arriba para registrarla en un paso.";
+            errBox.textContent = "No encontramos una cuenta con ese WhatsApp. Escribe tu nombre arriba para registrarte.";
             errBox.hidden = false;
             cuentaView.querySelector("#acc-nombre").focus();
             return;
           }
-          if (cuentaEncontrada.pin !== pin) {
-            errBox.textContent = "PIN incorrecto. Inténtalo de nuevo.";
+          if (!loginRpcOk && cuentaEncontrada && cuentaEncontrada.pin !== pin) {
+            btnSubmit.disabled = false;
+            errBox.textContent = "Contraseña incorrecta. Inténtalo de nuevo.";
             errBox.hidden = false;
             return;
           }
-          usuarioActual = cuentaEncontrada;
+          usuarioActual = cuentaEncontrada || {
+            identificador,
+            whatsapp: identificador,
+            nombre: nombreRpc || "Cliente Movika",
+            pin,
+            deseos: [],
+            carrito: []
+          };
+          if (nombreRpc) usuarioActual.nombre = nombreRpc;
         }
+        btnSubmit.disabled = false;
 
         deseos = Array.isArray(usuarioActual.deseos) ? usuarioActual.deseos.slice() : [];
         if (pendienteDeseoId && !deseos.includes(pendienteDeseoId)) {

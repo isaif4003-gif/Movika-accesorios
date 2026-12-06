@@ -1,6 +1,10 @@
 (function () {
   "use strict";
 
+  const STORAGE_SESION = "movika_vitrina_sesion_v1";
+  const STORAGE_CUENTAS = "movika_vitrina_cuentas_v1";
+  const WA_FALLBACK = "525531190259";
+
   function esVitrina() {
     return new URLSearchParams(window.location.search).has("vitrina") ||
       Boolean(document.body && document.body.classList.contains("modo-vitrina"));
@@ -12,10 +16,65 @@
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function ultimos10(tel) {
+    const d = String(tel || "").replace(/\D/g, "");
+    return d.length >= 10 ? d.slice(-10) : d;
+  }
+
+  function leerSesionActual() {
+    try {
+      const sesion = JSON.parse(localStorage.getItem(STORAGE_SESION) || "null");
+      if (!sesion || !sesion.identificador) return null;
+      const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+      if (cuentas && typeof cuentas === "object" && !Array.isArray(cuentas) && cuentas[sesion.identificador]) {
+        return cuentas[sesion.identificador];
+      }
+      return sesion;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function guardarSesionGlobal(cuenta) {
+    try {
+      const tel = ultimos10(cuenta.whatsapp || cuenta.identificador);
+      const obj = {
+        identificador: tel,
+        whatsapp: tel,
+        nombre: cuenta.nombre,
+        pin: cuenta.pin || "",
+        deseos: Array.isArray(cuenta.deseos) ? cuenta.deseos : [],
+        carrito: Array.isArray(cuenta.carrito) ? cuenta.carrito : []
+      };
+      localStorage.setItem(STORAGE_SESION, JSON.stringify(obj));
+      const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+      if (cuentas && typeof cuentas === "object" && !Array.isArray(cuentas)) {
+        cuentas[tel] = obj;
+        localStorage.setItem(STORAGE_CUENTAS, JSON.stringify(cuentas));
+      }
+      const btnCuenta = document.getElementById("pd-nav-cuenta");
+      if (btnCuenta) {
+        const primerNombre = String(obj.nombre || "").trim().split(/\s+/)[0];
+        btnCuenta.textContent = primerNombre ? `Hola, ${primerNombre}` : "Mi cuenta";
+      }
+      return obj;
+    } catch (_) {
+      return cuenta;
+    }
+  }
+
+  function cerrarSesionGlobal() {
+    try {
+      localStorage.removeItem(STORAGE_SESION);
+      const btnCuenta = document.getElementById("pd-nav-cuenta");
+      if (btnCuenta) btnCuenta.textContent = "Iniciar sesión";
+    } catch (_) {}
+  }
+
   function inyectarEstilosRastreo() {
-    if (document.getElementById("mv-track-css")) return;
+    if (document.getElementById("mv-track-page-css")) return;
     const style = document.createElement("style");
-    style.id = "mv-track-css";
+    style.id = "mv-track-page-css";
     style.textContent = `
       .mv-track-nav-btn {
         display: inline-flex;
@@ -32,106 +91,68 @@
         white-space: nowrap;
         transition: all .2s ease;
       }
-      .mv-track-nav-btn:hover {
-        border-color: #0abab5;
-        background: #f4fbfa;
-      }
-      .mv-track-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 9600;
-        background: rgba(20, 18, 16, 0.52);
-        backdrop-filter: blur(4px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      }
-      .mv-track-modal {
-        width: 100%;
-        max-width: 500px;
-        max-height: 86vh;
-        background: #ffffff;
-        color: #1c1917;
-        border: 1px solid #e6e1d6;
-        border-radius: 14px;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
-      }
-      .mv-track-head {
-        padding: 18px 20px;
-        background: #faf9f6;
-        border-bottom: 1px solid #ece7dd;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .mv-track-head h3 {
-        margin: 0;
-        font-family: "Cormorant Garamond", Georgia, serif;
-        font-size: 1.3rem;
-        font-weight: 600;
-      }
-      .mv-track-close {
-        background: none;
-        border: none;
-        font-size: 1.4rem;
-        color: #78716c;
-        cursor: pointer;
-      }
-      .mv-track-body {
-        padding: 18px 20px 22px;
-        overflow-y: auto;
-      }
-      .mv-track-form {
-        display: flex;
-        gap: 8px;
-        margin-top: 10px;
-      }
-      .mv-track-input {
-        flex: 1;
-        min-width: 0;
-        border: 1px solid #dcd5c9;
-        border-radius: 8px;
-        padding: 10px 12px;
-        font-size: .88rem;
-        outline: none;
-      }
-      .mv-track-input:focus {
-        border-color: #0abab5;
-      }
-      .mv-track-submit {
-        background: #1c1917;
+      .mv-track-nav-btn:hover,
+      .mv-track-nav-btn.activa {
+        border-color: #111111;
+        background: #111111;
         color: #ffffff;
-        border: none;
-        border-radius: 8px;
-        padding: 0 16px;
-        font-size: .78rem;
-        font-weight: 600;
-        letter-spacing: .04em;
-        cursor: pointer;
       }
-      .mv-track-submit:hover {
-        background: #0e8a86;
+      #vit-rastreo-view {
+        min-height: 68vh;
+        background: #ffffff;
       }
-      .mv-track-card {
-        margin-top: 14px;
+      .mv-track-layout {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+      .mv-track-profile-box {
+        background: #faf9f6;
         border: 1px solid #e6e1d6;
         border-radius: 12px;
-        padding: 14px;
-        background: #faf9f6;
+        padding: 22px 20px;
+      }
+      .mv-track-order-card {
+        background: #ffffff;
+        border: 1px solid #e6e1d6;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 6px 20px rgba(28, 25, 23, 0.04);
       }
       .mv-track-badge {
         display: inline-block;
-        padding: 3px 10px;
+        padding: 4px 12px;
         border-radius: 999px;
-        font-size: .72rem;
+        font-size: .73rem;
         font-weight: 700;
         background: #eef6f5;
         color: #0e8a86;
         border: 1px solid #bfe3df;
+      }
+      .mv-pass-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .mv-pass-wrap input {
+        padding-right: 72px !important;
+      }
+      .mv-pass-toggle {
+        position: absolute;
+        right: 10px;
+        background: none;
+        border: none;
+        font-size: .72rem;
+        font-weight: 600;
+        color: #57534e;
+        cursor: pointer;
+      }
+      @media (max-width: 860px) {
+        .mv-track-layout {
+          grid-template-columns: 1fr;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -145,126 +166,376 @@
     return 1;
   }
 
-  function abrirModalRastreo() {
-    inyectarEstilosRastreo();
-    const prev = document.getElementById("mv-track-backdrop");
-    if (prev) prev.remove();
+  function ocultarVistaRastreo() {
+    const view = document.getElementById("vit-rastreo-view");
+    if (view) view.hidden = true;
+    const navBtn = document.getElementById("mv-track-nav-btn");
+    if (navBtn) navBtn.classList.remove("activa");
+  }
 
-    const backdrop = document.createElement("div");
-    backdrop.id = "mv-track-backdrop";
-    backdrop.className = "mv-track-backdrop";
-    backdrop.innerHTML = `
-      <div class="mv-track-modal" role="dialog" aria-modal="true" aria-labelledby="mv-track-title">
-        <div class="mv-track-head">
-          <h3 id="mv-track-title">Rastrear mi pedido</h3>
-          <button type="button" class="mv-track-close" aria-label="Cerrar">&times;</button>
+  function obtenerOCrearVistaRastreo() {
+    inyectarEstilosRastreo();
+    let view = document.getElementById("vit-rastreo-view");
+    if (view) return view;
+
+    const cuentaView = document.getElementById("vit-cuenta-view");
+    const homeView = document.getElementById("vit-home-view");
+    const padre = (cuentaView && cuentaView.parentElement) || (homeView && homeView.parentElement) || document.getElementById("contenido") || document.body;
+
+    view = document.createElement("section");
+    view.id = "vit-rastreo-view";
+    view.className = "pd-subview";
+    view.hidden = true;
+    padre.appendChild(view);
+    return view;
+  }
+
+  async function cargarPedidosEnVista(contenedorLista, sesion) {
+    const tel10 = ultimos10(sesion.whatsapp || sesion.identificador);
+    contenedorLista.innerHTML = `<p style="font-size:.86rem;color:#78716c;">Consultando tu historial y estado de pedidos...</p>`;
+
+    try {
+      if (!window.clienteSupabase) throw new Error("Sin conexión");
+      const { data, error } = await window.clienteSupabase.rpc("rastrear_pedidos_cliente", {
+        p_whatsapp: tel10
+      });
+      if (error) throw error;
+
+      const lista = Array.isArray(data) ? data : [];
+      if (!lista.length) {
+        contenedorLista.innerHTML = `
+          <div class="mv-track-order-card">
+            <h3 style="font-family:Georgia,serif;font-size:1.15rem;font-weight:400;margin:0 0 8px;">Aún no tienes pedidos registrados</h3>
+            <p style="margin:0 0 16px;font-size:.85rem;color:#57534e;line-height:1.55;">
+              Cuando realices una solicitud desde tu carrito con tu número <strong>${esc(tel10)}</strong>, aquí podrás seguir cada etapa de preparación y descargar tu comprobante en PDF.
+            </p>
+            <button type="button" class="pd-btn-solid" style="border-color:#111111;" id="mv-track-explorar">EXPLORAR COLECCIÓN</button>
+          </div>
+        `;
+        const btnExp = contenedorLista.querySelector("#mv-track-explorar");
+        if (btnExp) {
+          btnExp.addEventListener("click", () => {
+            ocultarVistaRastreo();
+            const catBtn = document.querySelector("[data-abrir-cat]");
+            if (catBtn) catBtn.click();
+          });
+        }
+        return;
+      }
+
+      contenedorLista.innerHTML = "";
+      lista.forEach((item) => {
+        const paso = calcularProgreso(item.estado);
+        const fechaStr = item.fecha
+          ? new Date(item.fecha).toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })
+          : "";
+        const card = document.createElement("article");
+        card.className = "mv-track-order-card";
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <span style="font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#78716c;">Folio de seguimiento</span>
+              <h3 style="font-family:Georgia,serif;font-size:1.22rem;font-weight:400;margin:2px 0 0;color:#1c1917;">${esc(item.folio)}</h3>
+            </div>
+            <span class="mv-track-badge">${esc(item.estado)}</span>
+          </div>
+
+          ${fechaStr ? `<div style="font-size:.78rem;color:#78716c;margin-top:6px;">Fecha: ${esc(fechaStr)}</div>` : ""}
+
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0 8px;">
+            <div style="height:5px;border-radius:99px;background:${paso >= 1 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:5px;border-radius:99px;background:${paso >= 2 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:5px;border-radius:99px;background:${paso >= 3 ? "#0abab5" : "#e2dcd0"};"></div>
+            <div style="height:5px;border-radius:99px;background:${paso >= 4 ? "#0abab5" : "#e2dcd0"};"></div>
+          </div>
+          <div style="font-size:.72rem;color:#57534e;display:flex;justify-content:space-between;margin-bottom:14px;">
+            <span>1. Recibido</span>
+            <span>2. Preparando</span>
+            <span>3. Listo para entrega</span>
+            <span>4. Entregado</span>
+          </div>
+
+          <div style="padding-top:12px;border-top:1px solid #ece7dd;font-size:.84rem;color:#292524;line-height:1.55;">
+            <strong>Detalle:</strong> ${esc(item.detalles || "Piezas en Plata Ley 925")}
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;">
+            ${Number(item.total) > 0 ? `<strong style="font-size:1rem;color:#111111;">Total: $${Number(item.total).toLocaleString("es-MX")} MXN</strong>` : `<span></span>`}
+            ${
+              item.tipo === "pedido"
+                ? `<button type="button" class="pd-btn-solid mv-dl-client-pdf" style="border-color:#111111;padding:9px 14px;font-size:.73rem;">📄 DESCARGAR COMPROBANTE PDF</button>`
+                : `<span style="font-size:.76rem;color:#78716c;">En validación de disponibilidad por WhatsApp</span>`
+            }
+          </div>
+        `;
+
+        const btnPdf = card.querySelector(".mv-dl-client-pdf");
+        if (btnPdf && typeof window.generarComprobanteMovikaPDF === "function") {
+          btnPdf.addEventListener("click", () => {
+            window.generarComprobanteMovikaPDF(item, { abrirWhatsapp: false });
+          });
+        }
+
+        contenedorLista.appendChild(card);
+      });
+    } catch (_) {
+      contenedorLista.innerHTML = `
+        <div class="mv-track-order-card">
+          <p style="margin:0;font-size:.85rem;color:#b91c1c;">No se pudo consultar tu historial en este momento. Intenta actualizar en unos segundos.</p>
         </div>
-        <div class="mv-track-body">
-          <p style="margin:0;font-size:.84rem;color:#57534e;line-height:1.5;">
-            Ingresa los <strong>10 dígitos de tu WhatsApp</strong> con el que realizaste tu solicitud para consultar el estado de tus piezas en Plata Ley 925.
+      `;
+    }
+  }
+
+  function renderizarContenidoVistaRastreo(view) {
+    const sesion = leerSesionActual();
+
+    if (sesion && ultimos10(sesion.whatsapp || sesion.identificador).length === 10) {
+      const tel10 = ultimos10(sesion.whatsapp || sesion.identificador);
+      view.innerHTML = `
+        <div class="pd-subview-inner">
+          <div class="pd-subview-head">
+            <div>
+              <span class="pd-subview-kicker">HISTORIAL Y SEGUIMIENTO · MOVIKA</span>
+              <h2 class="pd-subview-title">MIS PEDIDOS EN PLATA 925</h2>
+            </div>
+            <button type="button" class="pd-pill-btn" id="mv-track-back-home">&larr; Volver al inicio</button>
+          </div>
+
+          <div class="mv-track-layout">
+            <aside class="mv-track-profile-box">
+              <span style="font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:#78716c;">Sesión verificada</span>
+              <h3 style="font-family:Georgia,serif;font-size:1.25rem;font-weight:400;margin:6px 0 4px;">${esc(sesion.nombre)}</h3>
+              <p style="font-size:.84rem;color:#57534e;margin:0 0 18px;">WhatsApp: <strong>${esc(tel10)}</strong></p>
+              <div style="display:grid;gap:9px;">
+                <button type="button" class="pd-btn-solid" style="width:100%;border-color:#111111;" id="mv-track-refresh">ACTUALIZAR ESTADO</button>
+                <button type="button" class="pd-btn-light" style="width:100%;" id="mv-track-logout">CERRAR SESIÓN</button>
+              </div>
+            </aside>
+            <div id="mv-track-orders-container"></div>
+          </div>
+        </div>
+      `;
+
+      view.querySelector("#mv-track-back-home").addEventListener("click", () => {
+        ocultarVistaRastreo();
+        const logoInicio = document.getElementById("pd-logo-inicio") || document.querySelector("[data-ir-inicio]");
+        if (logoInicio) logoInicio.click();
+      });
+
+      const listaEl = view.querySelector("#mv-track-orders-container");
+      view.querySelector("#mv-track-refresh").addEventListener("click", () => {
+        cargarPedidosEnVista(listaEl, sesion);
+      });
+
+      view.querySelector("#mv-track-logout").addEventListener("click", () => {
+        cerrarSesionGlobal();
+        renderizarContenidoVistaRastreo(view);
+      });
+
+      cargarPedidosEnVista(listaEl, sesion);
+      return;
+    }
+
+    // Pantalla completa de Inicio de Sesion / Registro para ver pedidos
+    let modoRegistro = false;
+    view.innerHTML = `
+      <div class="pd-subview-inner">
+        <div class="pd-subview-head">
+          <div>
+            <span class="pd-subview-kicker">ACCESO PRIVADO · SEGUIMIENTO DE COMPRAS</span>
+            <h2 class="pd-subview-title">RASTREAR MI PEDIDO</h2>
+          </div>
+          <button type="button" class="pd-pill-btn" id="mv-track-back-home">&larr; Volver al inicio</button>
+        </div>
+
+        <div class="pd-account-card">
+          <p style="font-size:.85rem;color:#57534e;line-height:1.55;margin:0 0 16px;">
+            Inicia sesión con tu <strong>WhatsApp</strong> y tu <strong>contraseña</strong> para consultar el estado de tus pedidos y descargar tus comprobantes en PDF. Si es tu primera vez, crea tu cuenta aquí mismo.
           </p>
-          <form class="mv-track-form" id="mv-track-form">
-            <input type="tel" class="mv-track-input" id="mv-track-tel" maxlength="15" placeholder="Ej. 55 1234 5678" required />
-            <button type="submit" class="mv-track-submit" id="mv-track-btn">Consultar</button>
+
+          <div class="pd-account-tabs">
+            <button type="button" class="pd-pill-btn activo" id="mv-tr-tab-login">Iniciar sesión</button>
+            <button type="button" class="pd-pill-btn" id="mv-tr-tab-reg">Crear cuenta</button>
+          </div>
+
+          <form id="mv-tr-auth-form" class="formulario" novalidate>
+            <div class="grupo" id="mv-tr-grupo-nombre" hidden>
+              <label for="mv-tr-nombre" class="etiqueta">Tu nombre completo</label>
+              <input id="mv-tr-nombre" type="text" class="campo" placeholder="Ej. Sofía Hernández" />
+            </div>
+
+            <div class="grupo">
+              <label for="mv-tr-wa" class="etiqueta">WhatsApp (10 dígitos)</label>
+              <input id="mv-tr-wa" type="tel" inputmode="numeric" maxlength="15" class="campo" placeholder="Ej. 5512345678" required />
+            </div>
+
+            <div class="grupo">
+              <label for="mv-tr-pass" class="etiqueta">Contraseña</label>
+              <div class="mv-pass-wrap">
+                <input id="mv-tr-pass" type="password" minlength="4" maxlength="40" class="campo" placeholder="Tu contraseña" required />
+                <button type="button" class="mv-pass-toggle" id="mv-tr-toggle-pass">Mostrar</button>
+              </div>
+            </div>
+
+            <p id="mv-tr-error" role="alert" hidden class="mensaje mensaje-error"></p>
+
+            <button type="submit" id="mv-tr-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
+              INICIAR SESIÓN Y VER MIS PEDIDOS
+            </button>
           </form>
-          <div id="mv-track-results"></div>
+
+          <div style="margin-top:16px;text-align:center;">
+            <a href="https://wa.me/${WA_FALLBACK}?text=${encodeURIComponent("Hola Movika, olvidé la contraseña de mi cuenta para revisar mi pedido. ¿Me apoyas a restablecerla?")}"
+               target="_blank" rel="noopener" style="font-size:.76rem;color:#57534e;text-decoration:underline;">
+              ¿Olvidaste tu contraseña? Solicitar apoyo por WhatsApp
+            </a>
+          </div>
         </div>
       </div>
     `;
 
-    const cerrar = () => {
-      document.removeEventListener("keydown", onKey);
-      backdrop.remove();
-    };
-    const onKey = (e) => { if (e.key === "Escape") cerrar(); };
+    view.querySelector("#mv-track-back-home").addEventListener("click", () => {
+      ocultarVistaRastreo();
+      const logoInicio = document.getElementById("pd-logo-inicio") || document.querySelector("[data-ir-inicio]");
+      if (logoInicio) logoInicio.click();
+    });
 
-    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) cerrar(); });
-    backdrop.querySelector(".mv-track-close").addEventListener("click", cerrar);
-    document.addEventListener("keydown", onKey);
-    document.body.appendChild(backdrop);
+    const tabLogin = view.querySelector("#mv-tr-tab-login");
+    const tabReg = view.querySelector("#mv-tr-tab-reg");
+    const grupoNombre = view.querySelector("#mv-tr-grupo-nombre");
+    const submitBtn = view.querySelector("#mv-tr-submit");
+    const errEl = view.querySelector("#mv-tr-error");
+    const passInput = view.querySelector("#mv-tr-pass");
+    const togglePass = view.querySelector("#mv-tr-toggle-pass");
 
-    const inputTel = backdrop.querySelector("#mv-track-tel");
-    const resultsEl = backdrop.querySelector("#mv-track-results");
-    const btnSubmit = backdrop.querySelector("#mv-track-btn");
-    inputTel.focus();
+    togglePass.addEventListener("click", () => {
+      const esPass = passInput.type === "password";
+      passInput.type = esPass ? "text" : "password";
+      togglePass.textContent = esPass ? "Ocultar" : "Mostrar";
+    });
 
-    backdrop.querySelector("#mv-track-form").addEventListener("submit", async (e) => {
+    function setModo(esReg) {
+      modoRegistro = esReg;
+      tabLogin.classList.toggle("activo", !esReg);
+      tabReg.classList.toggle("activo", esReg);
+      grupoNombre.hidden = !esReg;
+      submitBtn.textContent = esReg ? "CREAR CUENTA Y VER MIS PEDIDOS" : "INICIAR SESIÓN Y VER MIS PEDIDOS";
+      errEl.hidden = true;
+    }
+
+    tabLogin.addEventListener("click", () => setModo(false));
+    tabReg.addEventListener("click", () => setModo(true));
+
+    view.querySelector("#mv-tr-auth-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const digitos = inputTel.value.replace(/\D/g, "").slice(-10);
-      if (digitos.length < 10) {
-        resultsEl.innerHTML = `<p style="margin-top:14px;font-size:.83rem;color:#b91c1c;">Por favor escribe un número de WhatsApp válido de 10 dígitos.</p>`;
+      errEl.hidden = true;
+
+      const nombre = (view.querySelector("#mv-tr-nombre").value || "").trim();
+      const tel10 = ultimos10(view.querySelector("#mv-tr-wa").value);
+      const pass = (passInput.value || "").trim();
+
+      if (tel10.length !== 10) {
+        errEl.textContent = "Ingresa tu WhatsApp válido de 10 dígitos.";
+        errEl.hidden = false;
+        return;
+      }
+      if (pass.length < 4) {
+        errEl.textContent = "La contraseña debe tener al menos 4 caracteres.";
+        errEl.hidden = false;
         return;
       }
 
-      btnSubmit.disabled = true;
-      btnSubmit.textContent = "Buscando...";
-      resultsEl.innerHTML = `<p style="margin-top:14px;font-size:.83rem;color:#78716c;">Consultando pedidos asociados...</p>`;
+      submitBtn.disabled = true;
+      submitBtn.textContent = modoRegistro ? "Creando cuenta..." : "Verificando acceso...";
 
       try {
-        if (!window.clienteSupabase) throw new Error("Sin conexión");
-        const { data, error } = await window.clienteSupabase.rpc("rastrear_pedidos_cliente", {
-          p_whatsapp: digitos
-        });
-
-        if (error) throw error;
-        const lista = Array.isArray(data) ? data : [];
-
-        if (!lista.length) {
-          resultsEl.innerHTML = `
-            <div class="mv-track-card">
-              <p style="margin:0;font-size:.84rem;color:#44403c;line-height:1.5;">
-                No encontramos pedidos registrados con el número <strong>${esc(digitos)}</strong>. Si acabas de escribirnos por WhatsApp, en breve quedará registrado aquí.
-              </p>
-            </div>`;
-          return;
-        }
-
-        resultsEl.innerHTML = "";
-        lista.forEach((item) => {
-          const paso = calcularProgreso(item.estado);
-          const fechaStr = item.fecha
-            ? new Date(item.fecha).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })
-            : "";
-          const card = document.createElement("div");
-          card.className = "mv-track-card";
-          card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <strong style="font-size:.92rem;color:#1c1917;">${esc(item.folio)}</strong>
-              <span class="mv-track-badge">${esc(item.estado)}</span>
-            </div>
-            <div style="font-size:.76rem;color:#78716c;margin-top:4px;">
-              ${esc(item.cliente)} ${fechaStr ? "· " + esc(fechaStr) : ""}
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0 8px;">
-              <div style="height:4px;border-radius:99px;background:${paso >= 1 ? "#0abab5" : "#e2dcd0"};"></div>
-              <div style="height:4px;border-radius:99px;background:${paso >= 2 ? "#0abab5" : "#e2dcd0"};"></div>
-              <div style="height:4px;border-radius:99px;background:${paso >= 3 ? "#0abab5" : "#e2dcd0"};"></div>
-              <div style="height:4px;border-radius:99px;background:${paso >= 4 ? "#0abab5" : "#e2dcd0"};"></div>
-            </div>
-            <div style="font-size:.7rem;color:#78716c;display:flex;justify-content:space-between;">
-              <span>Recibido</span><span>Preparando</span><span>Listo</span><span>Entregado</span>
-            </div>
-            ${Number(item.total) > 0 ? `<div style="margin-top:10px;font-size:.86rem;font-weight:700;color:#1c1917;">Total: $${Number(item.total).toLocaleString("es-MX")} MXN</div>` : ""}
-            ${item.tipo === "pedido" ? `<button type="button" class="mv-track-submit mv-dl-client-pdf" style="margin-top:10px;padding:7px 12px;font-size:.73rem;">📄 Descargar comprobante PDF</button>` : ""}
-          `;
-
-          const btnPdf = card.querySelector(".mv-dl-client-pdf");
-          if (btnPdf && typeof window.generarComprobanteMovikaPDF === "function") {
-            btnPdf.addEventListener("click", () => {
-              window.generarComprobanteMovikaPDF(item, { abrirWhatsapp: false });
-            });
+        if (modoRegistro) {
+          if (nombre.length < 2) {
+            errEl.textContent = "Escribe tu nombre completo para registrarte.";
+            errEl.hidden = false;
+            return;
           }
-
-          resultsEl.appendChild(card);
-        });
-      } catch (_) {
-        resultsEl.innerHTML = `<p style="margin-top:14px;font-size:.83rem;color:#b91c1c;">No se pudo consultar en este momento. Intenta nuevamente en unos segundos.</p>`;
+          if (window.clienteSupabase) {
+            const { data, error } = await window.clienteSupabase.rpc("registrar_cuenta_cliente", {
+              p_nombre: nombre,
+              p_whatsapp: tel10,
+              p_password: pass
+            });
+            if (error) throw error;
+            if (data && data.ok === false) {
+              errEl.textContent = data.error || "No se pudo crear la cuenta.";
+              errEl.hidden = false;
+              return;
+            }
+          }
+          guardarSesionGlobal({ nombre, whatsapp: tel10, pin: pass });
+          renderizarContenidoVistaRastreo(view);
+        } else {
+          let nombreCuenta = "";
+          if (window.clienteSupabase) {
+            const { data, error } = await window.clienteSupabase.rpc("iniciar_sesion_cliente", {
+              p_whatsapp: tel10,
+              p_password: pass
+            });
+            if (error) throw error;
+            if (data && data.ok === false) {
+              errEl.textContent = data.error || "No se pudo iniciar sesión.";
+              errEl.hidden = false;
+              return;
+            }
+            nombreCuenta = (data && data.cuenta && data.cuenta.nombre) || "";
+          } else {
+            const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+            const local = cuentas[tel10];
+            if (!local || local.pin !== pass) {
+              errEl.textContent = "Número o contraseña incorrectos.";
+              errEl.hidden = false;
+              return;
+            }
+            nombreCuenta = local.nombre;
+          }
+          guardarSesionGlobal({ nombre: nombreCuenta || "Cliente Movika", whatsapp: tel10, pin: pass });
+          renderizarContenidoVistaRastreo(view);
+        }
+      } catch (err) {
+        errEl.textContent = (err && err.message) || "No se pudo conectar en este momento.";
+        errEl.hidden = false;
       } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.textContent = "Consultar";
+        submitBtn.disabled = false;
+        submitBtn.textContent = modoRegistro ? "CREAR CUENTA Y VER MIS PEDIDOS" : "INICIAR SESIÓN Y VER MIS PEDIDOS";
       }
     });
   }
+
+  function abrirVistaRastreo(desdePopState) {
+    if (!esVitrina()) return;
+    const view = obtenerOCrearVistaRastreo();
+
+    ["vit-home-view", "vit-catalog-view", "vit-pdp-view", "vit-deseos-view", "vit-carrito-view", "vit-cuenta-view"].forEach(
+      (id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      }
+    );
+
+    const megaMenu = document.getElementById("pd-mega-menu");
+    if (megaMenu) megaMenu.classList.remove("abierto");
+
+    view.hidden = false;
+    const navBtn = document.getElementById("mv-track-nav-btn");
+    if (navBtn) navBtn.classList.add("activa");
+
+    if (!desdePopState) {
+      const base = window.location.pathname + window.location.search;
+      window.history.pushState({ vistaVitrina: "rastreo" }, "", base + "#rastreo");
+    }
+
+    renderizarContenidoVistaRastreo(view);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  window.__mvAbrirVistaRastreo = abrirVistaRastreo;
 
   function montarBotonRastreo() {
     if (!esVitrina() || document.getElementById("mv-track-nav-btn")) return;
@@ -275,7 +546,7 @@
     btn.type = "button";
     btn.className = "mv-track-nav-btn";
     btn.innerHTML = "<span>📦</span><span>Rastrear pedido</span>";
-    btn.addEventListener("click", abrirModalRastreo);
+    btn.addEventListener("click", () => abrirVistaRastreo(false));
 
     const barraCat = document.querySelector(".pd-cat-bar");
     if (barraCat) {
@@ -290,14 +561,43 @@
   }
 
   function initRastreo() {
+    if (!esVitrina()) return;
     montarBotonRastreo();
+
+    // Ocultar vista rastreo automaticamente al navegar a cualquier otra seccion de la vitrina
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (e.target.closest("#mv-track-nav-btn, #vit-rastreo-view")) return;
+        const navClick = e.target.closest(
+          "#pd-logo-inicio, [data-ir-inicio], [data-abrir-cat], [data-abrir-pieza], #pd-nav-deseos, #pd-nav-carrito, #pd-nav-cuenta, .pd-cat-btn"
+        );
+        if (navClick) {
+          ocultarVistaRastreo();
+        }
+      },
+      true
+    );
+
+    window.addEventListener("popstate", (e) => {
+      if (e.state && e.state.vistaVitrina === "rastreo") {
+        abrirVistaRastreo(true);
+      } else {
+        ocultarVistaRastreo();
+      }
+    });
+
+    if (window.location.hash === "#rastreo") {
+      setTimeout(() => abrirVistaRastreo(true), 250);
+    }
+
     const obs = new MutationObserver(montarBotonRastreo);
     obs.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(initRastreo, 400));
+    document.addEventListener("DOMContentLoaded", () => setTimeout(initRastreo, 350));
   } else {
-    setTimeout(initRastreo, 400);
+    setTimeout(initRastreo, 350);
   }
 })();
