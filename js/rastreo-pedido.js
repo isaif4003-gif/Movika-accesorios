@@ -190,15 +190,17 @@
       .mv-tr-tabs {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        border: 1px solid #111111;
+        background: #faf9f6;
+        border: 1px solid #e2dcd0;
         margin-bottom: 24px;
       }
 
       .mv-tr-tab {
         padding: 12px 14px;
-        background: #ffffff;
-        color: #111111;
+        background: transparent;
+        color: #78716c;
         border: none;
+        border-bottom: 2px solid transparent;
         border-radius: 0;
         font-family: inherit;
         font-size: 0.74rem;
@@ -206,11 +208,17 @@
         letter-spacing: 0.14em;
         text-transform: uppercase;
         cursor: pointer;
-        transition: background 0.18s ease, color 0.18s ease;
+        transition: background 0.18s ease, color 0.18s ease, border-bottom-color 0.18s ease;
+      }
+      .mv-tr-tab:hover {
+        color: #1c1917;
+        background: #f5f2eb;
       }
       .mv-tr-tab.activo {
-        background: #111111;
-        color: #ffffff;
+        background: #ffffff;
+        color: #1c1917;
+        font-weight: 700;
+        border-bottom-color: #0abab5;
       }
 
       .mv-tr-field {
@@ -275,9 +283,9 @@
       .mv-tr-submit {
         width: 100%;
         padding: 14px 18px;
-        background: #111111;
-        color: #ffffff;
-        border: 1px solid #111111;
+        background: #f4f0e8;
+        color: #1c1917;
+        border: 1px solid #cfc6b6;
         border-radius: 0;
         font-family: inherit;
         font-size: 0.75rem;
@@ -286,10 +294,12 @@
         text-transform: uppercase;
         cursor: pointer;
         margin-top: 6px;
-        transition: background 0.18s ease, color 0.18s ease;
+        transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
       }
       .mv-tr-submit:hover:not(:disabled) {
-        background: #262626;
+        background: #1c1917;
+        border-color: #1c1917;
+        color: #ffffff;
       }
       .mv-tr-submit:disabled {
         opacity: 0.55;

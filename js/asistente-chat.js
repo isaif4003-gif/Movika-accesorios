@@ -198,15 +198,38 @@
       }
       .mv-owner-btn {
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-        background: #111111; color: #ffffff; text-decoration: none; border: none;
+        background: #f4f0e8; color: #1c1917; text-decoration: none;
+        border: 1px solid #cfc6b6;
         padding: 9px 13px; border-radius: 7px; font-size: .75rem; font-weight: 600;
         letter-spacing: .03em; cursor: pointer;
+        transition: background-color .2s ease, color .2s ease, border-color .2s ease;
       }
-      .mv-owner-btn:hover { background: #0e8a86; }
+      .mv-owner-btn:hover:not(:disabled) {
+        background: #1c1917; border-color: #1c1917; color: #ffffff;
+      }
+      .mv-owner-btn:disabled { opacity: .55; cursor: wait; }
       .mv-owner-btn.sec {
-        background: #ffffff; color: #111111; border: 1px solid #d4d4d4;
+        background: #ffffff; color: #57534e; border: 1px solid #e2dcd0; font-weight: 500;
       }
-      .mv-owner-btn.sec:hover { border-color: #111111; background: #f5f5f5; }
+      .mv-owner-btn.sec:hover:not(:disabled) {
+        background: #1c1917; border-color: #1c1917; color: #ffffff;
+      }
+      .mv-chat-tabs {
+        display: grid; grid-template-columns: 1fr 1fr;
+        background: #faf9f6; border: 1px solid #e2dcd0; border-radius: 7px; overflow: hidden;
+      }
+      .mv-chat-tab {
+        padding: 7px 8px; font-size: .71rem; font-weight: 600;
+        letter-spacing: .05em; text-transform: uppercase;
+        border: none; border-bottom: 2px solid transparent;
+        background: transparent; color: #78716c; cursor: pointer;
+        transition: all .18s ease;
+      }
+      .mv-chat-tab:hover { color: #1c1917; background: #f5f2eb; }
+      .mv-chat-tab.activo {
+        background: #ffffff; color: #1c1917; font-weight: 700;
+        border-bottom-color: #0abab5;
+      }
       .mv-widget-input {
         width: 100%; box-sizing: border-box; padding: 8px 10px;
         border: 1px solid #d4d4d4; border-radius: 6px; background: #ffffff;
@@ -582,9 +605,9 @@
       ].map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
 
       box.innerHTML = `
-        <div style="display:grid;grid-template-columns:1fr 1fr;border:1px solid #111111;border-radius:6px;overflow:hidden;">
-          <button type="button" data-chat-tab="login" style="padding:7px 8px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:none;background:#111111;color:#ffffff;cursor:pointer;">Iniciar sesión</button>
-          <button type="button" data-chat-tab="reg" style="padding:7px 8px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:none;background:#ffffff;color:#111111;cursor:pointer;">Crear cuenta</button>
+        <div class="mv-chat-tabs">
+          <button type="button" data-chat-tab="login" class="mv-chat-tab activo">Iniciar sesión</button>
+          <button type="button" data-chat-tab="reg" class="mv-chat-tab">Crear cuenta</button>
         </div>
 
         <form class="mv-chat-login-form" style="display:flex;flex-direction:column;gap:7px;">
@@ -616,10 +639,8 @@
 
       function cambiarModoChat(esReg) {
         modoRegistro = esReg;
-        tabLogin.style.background = esReg ? "#ffffff" : "#111111";
-        tabLogin.style.color = esReg ? "#111111" : "#ffffff";
-        tabReg.style.background = esReg ? "#111111" : "#ffffff";
-        tabReg.style.color = esReg ? "#ffffff" : "#111111";
+        tabLogin.classList.toggle("activo", !esReg);
+        tabReg.classList.toggle("activo", esReg);
         regOnly.style.display = esReg ? "flex" : "none";
         regSeg.style.display = esReg ? "flex" : "none";
         switchRegBtn.style.display = "none";
