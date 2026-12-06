@@ -3,7 +3,14 @@
 
   const STORAGE_SESION = "movika_vitrina_sesion_v1";
   const STORAGE_CUENTAS = "movika_vitrina_cuentas_v1";
-  const WA_FALLBACK = "525531190259";
+
+  const PREGUNTAS_SEGURIDAD = [
+    "¿Cuál es el nombre de tu primera mascota?",
+    "¿Cuál es tu color favorito?",
+    "¿En qué ciudad naciste?",
+    "¿Cuál es el segundo nombre de tu mamá?",
+    "¿Cuál es tu comida favorita?"
+  ];
 
   function esVitrina() {
     return new URLSearchParams(window.location.search).has("vitrina") ||
@@ -43,13 +50,15 @@
         whatsapp: tel,
         nombre: cuenta.nombre,
         pin: cuenta.pin || "",
+        pregunta: cuenta.pregunta || "",
+        respuestaNorm: cuenta.respuestaNorm || "",
         deseos: Array.isArray(cuenta.deseos) ? cuenta.deseos : [],
         carrito: Array.isArray(cuenta.carrito) ? cuenta.carrito : []
       };
       localStorage.setItem(STORAGE_SESION, JSON.stringify(obj));
       const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
       if (cuentas && typeof cuentas === "object" && !Array.isArray(cuentas)) {
-        cuentas[tel] = obj;
+        cuentas[tel] = { ...(cuentas[tel] || {}), ...obj };
         localStorage.setItem(STORAGE_CUENTAS, JSON.stringify(cuentas));
       }
       const btnCuenta = document.getElementById("pd-nav-cuenta");
@@ -162,6 +171,27 @@
         color: #57534e;
         cursor: pointer;
       }
+      .mv-sec-question-box {
+        background: #faf9f6;
+        border: 1px solid #e2dcd0;
+        border-left: 3px solid #0abab5;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        font-size: .85rem;
+        color: #1c1917;
+      }
+      .mv-link-btn {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: .78rem;
+        color: #57534e;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      .mv-link-btn:hover {
+        color: #111111;
+      }
       @media (max-width: 860px) {
         .mv-track-layout {
           grid-template-columns: 1fr;
@@ -205,7 +235,6 @@
     view.className = "pd-subview";
     view.hidden = true;
 
-    // Insertar ANTES del footer (.pd-footer) para mantener el orden natural de la pagina
     const footer = padre.querySelector(".pd-footer, footer");
     if (cuentaView && cuentaView.parentElement === padre) {
       cuentaView.insertAdjacentElement("afterend", view);
@@ -315,6 +344,201 @@
     }
   }
 
+  function renderizarRecuperarPassword(view) {
+    let telVerificado = "";
+    let nombreCuenta = "";
+    let preguntaCuenta = "";
+
+    view.innerHTML = `
+      <div class="pd-subview-inner">
+        <div class="pd-subview-head">
+          <div>
+            <span class="pd-subview-kicker">RECUPERACIÓN AUTOMÁTICA 24/7</span>
+            <h2 class="pd-subview-title">RESTABLECER CONTRASEÑA</h2>
+          </div>
+          <button type="button" class="pd-pill-btn" id="mv-rec-back-login">&larr; Volver a iniciar sesión</button>
+        </div>
+
+        <div class="pd-account-card">
+          <p style="font-size:.85rem;color:#57534e;line-height:1.55;margin:0 0 18px;">
+            Recupera el acceso a tu cuenta al instante respondiendo la <strong>pregunta de seguridad</strong> que elegiste al registrarte.
+          </p>
+
+          <form id="mv-rec-step1" class="formulario" novalidate>
+            <div class="grupo">
+              <label for="mv-rec-wa" class="etiqueta">Tu WhatsApp registrado (10 dígitos)</label>
+              <input id="mv-rec-wa" type="tel" inputmode="numeric" maxlength="15" class="campo" placeholder="Ej. 5512345678" required />
+            </div>
+            <p id="mv-rec-err1" role="alert" hidden class="mensaje mensaje-error"></p>
+            <button type="submit" id="mv-rec-btn1" class="pd-btn-solid" style="width:100%;border-color:#111111;">
+              CONTINUAR CON MI PREGUNTA DE SEGURIDAD
+            </button>
+          </form>
+
+          <form id="mv-rec-step2" class="formulario" novalidate hidden>
+            <div class="mv-sec-question-box">
+              <div style="font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:#0e8a86;font-weight:700;margin-bottom:4px;" id="mv-rec-saludo"></div>
+              <strong id="mv-rec-pregunta-texto"></strong>
+            </div>
+
+            <div class="grupo">
+              <label for="mv-rec-resp" class="etiqueta">Tu respuesta secreta</label>
+              <input id="mv-rec-resp" type="text" class="campo" placeholder="Escribe tu respuesta" required />
+            </div>
+
+            <div class="grupo">
+              <label for="mv-rec-newpass" class="etiqueta">Nueva contraseña</label>
+              <div class="mv-pass-wrap">
+                <input id="mv-rec-newpass" type="password" minlength="4" maxlength="40" class="campo" placeholder="Mínimo 4 caracteres" required />
+                <button type="button" class="mv-pass-toggle" id="mv-rec-toggle">Mostrar</button>
+              </div>
+            </div>
+
+            <p id="mv-rec-err2" role="alert" hidden class="mensaje mensaje-error"></p>
+
+            <button type="submit" id="mv-rec-btn2" class="pd-btn-solid" style="width:100%;border-color:#111111;">
+              GUARDAR CONTRASEÑA Y ENTRAR
+            </button>
+          </form>
+        </div>
+      </div>
+    `;
+
+    view.querySelector("#mv-rec-back-login").addEventListener("click", () => {
+      renderizarContenidoVistaRastreo(view);
+    });
+
+    const step1 = view.querySelector("#mv-rec-step1");
+    const step2 = view.querySelector("#mv-rec-step2");
+    const err1 = view.querySelector("#mv-rec-err1");
+    const err2 = view.querySelector("#mv-rec-err2");
+    const btn1 = view.querySelector("#mv-rec-btn1");
+    const btn2 = view.querySelector("#mv-rec-btn2");
+    const newPassInput = view.querySelector("#mv-rec-newpass");
+
+    view.querySelector("#mv-rec-toggle").addEventListener("click", (e) => {
+      const esPass = newPassInput.type === "password";
+      newPassInput.type = esPass ? "text" : "password";
+      e.target.textContent = esPass ? "Ocultar" : "Mostrar";
+    });
+
+    step1.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err1.hidden = true;
+      const tel10 = ultimos10(view.querySelector("#mv-rec-wa").value);
+      if (tel10.length !== 10) {
+        err1.textContent = "Ingresa tu número de WhatsApp válido de 10 dígitos.";
+        err1.hidden = false;
+        return;
+      }
+
+      btn1.disabled = true;
+      btn1.textContent = "Buscando cuenta...";
+      try {
+        if (window.clienteSupabase) {
+          const { data, error } = await window.clienteSupabase.rpc("obtener_pregunta_cliente", {
+            p_whatsapp: tel10
+          });
+          if (error) throw error;
+          if (!data || data.ok === false) {
+            err1.textContent = (data && data.error) || "No encontramos una cuenta con ese número.";
+            err1.hidden = false;
+            return;
+          }
+          telVerificado = tel10;
+          nombreCuenta = data.nombre || "Cliente Movika";
+          preguntaCuenta = data.pregunta;
+        } else {
+          const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+          const local = cuentas[tel10];
+          if (!local || !local.pregunta) {
+            err1.textContent = "No encontramos una pregunta de seguridad registrada para ese número.";
+            err1.hidden = false;
+            return;
+          }
+          telVerificado = tel10;
+          nombreCuenta = local.nombre;
+          preguntaCuenta = local.pregunta;
+        }
+
+        view.querySelector("#mv-rec-saludo").textContent = `Cuenta de ${nombreCuenta}`;
+        view.querySelector("#mv-rec-pregunta-texto").textContent = preguntaCuenta;
+        step1.hidden = true;
+        step2.hidden = false;
+        view.querySelector("#mv-rec-resp").focus();
+      } catch (err) {
+        err1.textContent = (err && err.message) || "No se pudo verificar el número en este momento.";
+        err1.hidden = false;
+      } finally {
+        btn1.disabled = false;
+        btn1.textContent = "CONTINUAR CON MI PREGUNTA DE SEGURIDAD";
+      }
+    });
+
+    step2.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err2.hidden = true;
+      const resp = (view.querySelector("#mv-rec-resp").value || "").trim();
+      const nuevaPass = (newPassInput.value || "").trim();
+
+      if (resp.length < 2) {
+        err2.textContent = "Escribe tu respuesta secreta.";
+        err2.hidden = false;
+        return;
+      }
+      if (nuevaPass.length < 4) {
+        err2.textContent = "La nueva contraseña debe tener al menos 4 caracteres.";
+        err2.hidden = false;
+        return;
+      }
+
+      btn2.disabled = true;
+      btn2.textContent = "Actualizando contraseña...";
+      try {
+        if (window.clienteSupabase) {
+          const { data, error } = await window.clienteSupabase.rpc("restablecer_password_cliente", {
+            p_whatsapp: telVerificado,
+            p_respuesta: resp,
+            p_nueva_password: nuevaPass
+          });
+          if (error) throw error;
+          if (!data || data.ok === false) {
+            err2.textContent = (data && data.error) || "La respuesta secreta no coincide.";
+            err2.hidden = false;
+            return;
+          }
+          nombreCuenta = (data.cuenta && data.cuenta.nombre) || nombreCuenta;
+        } else {
+          const cuentas = JSON.parse(localStorage.getItem(STORAGE_CUENTAS) || "{}");
+          const local = cuentas[telVerificado];
+          if (!local || (local.respuestaNorm || "") !== resp.toLowerCase()) {
+            err2.textContent = "La respuesta secreta no coincide.";
+            err2.hidden = false;
+            return;
+          }
+        }
+
+        guardarSesionGlobal({
+          nombre: nombreCuenta,
+          whatsapp: telVerificado,
+          pin: nuevaPass,
+          pregunta: preguntaCuenta,
+          respuestaNorm: resp.toLowerCase()
+        });
+        if (window.mvToast) {
+          window.mvToast("Contraseña actualizada correctamente.");
+        }
+        renderizarContenidoVistaRastreo(view);
+      } catch (err) {
+        err2.textContent = (err && err.message) || "No se pudo actualizar la contraseña.";
+        err2.hidden = false;
+      } finally {
+        btn2.disabled = false;
+        btn2.textContent = "GUARDAR CONTRASEÑA Y ENTRAR";
+      }
+    });
+  }
+
   function renderizarContenidoVistaRastreo(view) {
     const sesion = leerSesionActual();
 
@@ -366,6 +590,10 @@
     }
 
     let modoRegistro = false;
+    const opcionesPreguntas = PREGUNTAS_SEGURIDAD.map(
+      (p) => `<option value="${esc(p)}">${esc(p)}</option>`
+    ).join("");
+
     view.innerHTML = `
       <div class="pd-subview-inner">
         <div class="pd-subview-head">
@@ -405,6 +633,19 @@
               </div>
             </div>
 
+            <div id="mv-tr-grupo-seguridad" hidden>
+              <div class="grupo">
+                <label for="mv-tr-pregunta" class="etiqueta">Pregunta de seguridad (para recuperar acceso 24/7)</label>
+                <select id="mv-tr-pregunta" class="campo">
+                  ${opcionesPreguntas}
+                </select>
+              </div>
+              <div class="grupo">
+                <label for="mv-tr-respuesta" class="etiqueta">Tu respuesta secreta</label>
+                <input id="mv-tr-respuesta" type="text" class="campo" placeholder="Ej. Max" />
+              </div>
+            </div>
+
             <p id="mv-tr-error" role="alert" hidden class="mensaje mensaje-error"></p>
 
             <button type="submit" id="mv-tr-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
@@ -412,11 +653,10 @@
             </button>
           </form>
 
-          <div style="margin-top:16px;text-align:center;">
-            <a href="https://wa.me/${WA_FALLBACK}?text=${encodeURIComponent("Hola Movika, olvidé la contraseña de mi cuenta para revisar mi pedido. ¿Me apoyas a restablecerla?")}"
-               target="_blank" rel="noopener" style="font-size:.76rem;color:#57534e;text-decoration:underline;">
-              ¿Olvidaste tu contraseña? Solicitar apoyo por WhatsApp
-            </a>
+          <div style="margin-top:16px;text-align:center;" id="mv-tr-forgot-wrap">
+            <button type="button" class="mv-link-btn" id="mv-tr-forgot-btn">
+              ¿Olvidaste tu contraseña? Restablécela aquí al instante
+            </button>
           </div>
         </div>
       </div>
@@ -428,9 +668,15 @@
       if (logoInicio) logoInicio.click();
     });
 
+    view.querySelector("#mv-tr-forgot-btn").addEventListener("click", () => {
+      renderizarRecuperarPassword(view);
+    });
+
     const tabLogin = view.querySelector("#mv-tr-tab-login");
     const tabReg = view.querySelector("#mv-tr-tab-reg");
     const grupoNombre = view.querySelector("#mv-tr-grupo-nombre");
+    const grupoSeguridad = view.querySelector("#mv-tr-grupo-seguridad");
+    const forgotWrap = view.querySelector("#mv-tr-forgot-wrap");
     const submitBtn = view.querySelector("#mv-tr-submit");
     const errEl = view.querySelector("#mv-tr-error");
     const passInput = view.querySelector("#mv-tr-pass");
@@ -447,6 +693,8 @@
       tabLogin.classList.toggle("activo", !esReg);
       tabReg.classList.toggle("activo", esReg);
       grupoNombre.hidden = !esReg;
+      grupoSeguridad.hidden = !esReg;
+      forgotWrap.hidden = esReg;
       submitBtn.textContent = esReg ? "CREAR CUENTA Y VER MIS PEDIDOS" : "INICIAR SESIÓN Y VER MIS PEDIDOS";
       errEl.hidden = true;
     }
@@ -461,6 +709,8 @@
       const nombre = (view.querySelector("#mv-tr-nombre").value || "").trim();
       const tel10 = ultimos10(view.querySelector("#mv-tr-wa").value);
       const pass = (passInput.value || "").trim();
+      const pregunta = (view.querySelector("#mv-tr-pregunta").value || "").trim();
+      const respuesta = (view.querySelector("#mv-tr-respuesta").value || "").trim();
 
       if (tel10.length !== 10) {
         errEl.textContent = "Ingresa tu WhatsApp válido de 10 dígitos.";
@@ -483,11 +733,18 @@
             errEl.hidden = false;
             return;
           }
+          if (respuesta.length < 2) {
+            errEl.textContent = "Escribe tu respuesta secreta para poder recuperar tu cuenta si olvidas tu contraseña.";
+            errEl.hidden = false;
+            return;
+          }
           if (window.clienteSupabase) {
             const { data, error } = await window.clienteSupabase.rpc("registrar_cuenta_cliente", {
               p_nombre: nombre,
               p_whatsapp: tel10,
-              p_password: pass
+              p_password: pass,
+              p_pregunta: pregunta,
+              p_respuesta: respuesta
             });
             if (error) throw error;
             if (data && data.ok === false) {
@@ -496,7 +753,13 @@
               return;
             }
           }
-          guardarSesionGlobal({ nombre, whatsapp: tel10, pin: pass });
+          guardarSesionGlobal({
+            nombre,
+            whatsapp: tel10,
+            pin: pass,
+            pregunta,
+            respuestaNorm: respuesta.toLowerCase()
+          });
           renderizarContenidoVistaRastreo(view);
         } else {
           let nombreCuenta = "";
@@ -546,8 +809,10 @@
       }
     );
 
-    // Quitar subrayado activo de las categorias mientras Rastreo este abierto
-    document.querySelectorAll(".pd-cat-bar .activa, .pd-cat-bar .activo, [data-abrir-cat].activa").forEach((b) => { if (b.id !== "mv-track-nav-btn") b.classList.remove("activa", "activo"); });
+    // Limpiar subrayado activo de cualquier categoria previa (Anillos, Pulseras, etc.)
+    document.querySelectorAll(".pd-cat-bar .activa, .pd-cat-bar .activo, [data-abrir-cat].activa").forEach((b) => {
+      if (b.id !== "mv-track-nav-btn") b.classList.remove("activa", "activo");
+    });
 
     const megaMenu = document.getElementById("pd-mega-menu");
     if (megaMenu) megaMenu.classList.remove("abierto");
@@ -594,7 +859,6 @@
     if (!esVitrina()) return;
     montarBotonRastreo();
 
-    // Ocultar vista rastreo y quitar subrayado activo al seleccionar cualquier otra opcion de navegacion
     document.addEventListener(
       "click",
       (e) => {

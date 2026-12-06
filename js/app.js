@@ -1700,6 +1700,23 @@
                 <input id="acc-pin" type="password" minlength="4" maxlength="40" class="campo" placeholder="Tu contraseña (mínimo 4 caracteres)">
               </div>
 
+              <div id="acc-seguridad-grupo" hidden>
+                <div class="grupo">
+                  <label for="acc-pregunta" class="etiqueta">Pregunta de seguridad</label>
+                  <select id="acc-pregunta" class="campo">
+                    <option value="¿Cuál es el nombre de tu primera mascota?">¿Cuál es el nombre de tu primera mascota?</option>
+                    <option value="¿Cuál es tu color favorito?">¿Cuál es tu color favorito?</option>
+                    <option value="¿En qué ciudad naciste?">¿En qué ciudad naciste?</option>
+                    <option value="¿Cuál es el segundo nombre de tu mamá?">¿Cuál es el segundo nombre de tu mamá?</option>
+                    <option value="¿Cuál es tu comida favorita?">¿Cuál es tu comida favorita?</option>
+                  </select>
+                </div>
+                <div class="grupo">
+                  <label for="acc-respuesta" class="etiqueta">Tu respuesta secreta</label>
+                  <input id="acc-respuesta" type="text" class="campo" placeholder="Ej. Max">
+                </div>
+              </div>
+
               <p id="acc-error" role="alert" hidden class="mensaje mensaje-error"></p>
 
               <button type="submit" id="acc-submit" class="pd-btn-solid" style="width:100%;border-color:#111111;margin-top:8px;">
@@ -1721,6 +1738,8 @@
         tabLogin.classList.toggle("activo", !esReg);
         tabReg.classList.toggle("activo", esReg);
         grupoNombre.hidden = !esReg;
+        const gSeg = cuentaView.querySelector('#acc-seguridad-grupo');
+        if (gSeg) gSeg.hidden = !esReg;
         btnSubmit.textContent = esReg ? "CREAR CUENTA Y GUARDAR DATOS" : "ENTRAR A MI CUENTA";
         errBox.hidden = true;
       }
@@ -1736,6 +1755,8 @@
         const rawDigits = (cuentaView.querySelector("#acc-id").value || "").replace(/\D/g, "");
         const identificador = rawDigits.length >= 10 ? rawDigits.slice(-10) : "";
         const pin = (cuentaView.querySelector("#acc-pin").value || "").trim();
+        const preguntaSeg = (cuentaView.querySelector("#acc-pregunta")?.value || "").trim();
+        const respuestaSeg = (cuentaView.querySelector("#acc-respuesta")?.value || "").trim();
 
         if (identificador.length !== 10) {
           errBox.textContent = "Ingresa tu número de WhatsApp válido de 10 dígitos.";
@@ -1763,12 +1784,20 @@
             errBox.hidden = false;
             return;
           }
+          if (respuestaSeg.length < 2) {
+            btnSubmit.disabled = false;
+            errBox.textContent = "Escribe una respuesta secreta para recuperar tu contraseña si la olvidas.";
+            errBox.hidden = false;
+            return;
+          }
           if (window.clienteSupabase) {
             try {
               const { data: rpcReg } = await window.clienteSupabase.rpc("registrar_cuenta_cliente", {
                 p_nombre: nombre,
                 p_whatsapp: identificador,
-                p_password: pin
+                p_password: pin,
+                p_pregunta: preguntaSeg,
+                p_respuesta: respuestaSeg
               });
               if (rpcReg && rpcReg.ok === false) {
                 btnSubmit.disabled = false;
