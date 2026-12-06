@@ -114,18 +114,32 @@
         border-radius: 999px; padding: 11px 18px;
         font: 500 .82rem "Plus Jakarta Sans", system-ui, sans-serif;
         letter-spacing: .03em;
-        cursor: pointer; box-shadow: 0 10px 28px rgba(28, 25, 23, 0.09);
+        cursor: grab; touch-action: none;
+        user-select: none; -webkit-user-select: none;
+        box-shadow: 0 10px 28px rgba(28, 25, 23, 0.09);
         backdrop-filter: blur(8px);
-        transition: transform .22s ease, background-color .22s ease, border-color .22s ease;
+        transition: transform .22s ease, background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
       }
       .mv-chat-launcher:hover {
         transform: translateY(-2px);
         background: #faf9f6;
         border-color: #cfc6b6;
       }
+      .mv-chat-launcher.arrastrando {
+        cursor: grabbing;
+        transform: scale(1.06);
+        background: #ffffff;
+        border-color: #0abab5;
+        box-shadow: 0 16px 36px rgba(28, 25, 23, 0.22);
+        transition: none !important;
+      }
+      .mv-chat-launcher.acoplando {
+        transition: left .28s cubic-bezier(.22, 1, .36, 1), top .28s cubic-bezier(.22, 1, .36, 1), transform .2s ease, box-shadow .2s ease;
+      }
       .mv-chat-dot {
         width: 7px; height: 7px; border-radius: 50%; background: #0abab5;
         box-shadow: 0 0 0 3px rgba(10, 186, 181, 0.16);
+        pointer-events: none;
       }
       .mv-chat-panel {
         position: fixed; left: 20px; bottom: 74px; z-index: 121;
@@ -267,7 +281,7 @@
         font-size: .73rem; font-weight: 600; text-decoration: none;
       }
       @media (max-width: 480px) {
-        .mv-chat-launcher { left: 12px; bottom: 12px; padding: 10px 14px; font-size: .79rem; }
+        .mv-chat-launcher { padding: 9px 14px; font-size: .78rem; }
         .mv-chat-panel { right: 12px; left: 12px; width: auto; max-width: none; bottom: 64px; height: 68vh; }
       }
     `;
@@ -833,7 +847,214 @@
 
     burbuja("bot", historial[0].texto);
 
-    launcher.addEventListener("click", () => {
+    function esPantallaMovilChat() {
+      return window.innerWidth <= 768;
+    }
+
+    function clavePosicionChat() {
+      return esPantallaMovilChat() ? "movika_chat_pos_mob_v1" : "movika_chat_pos_desk_v1";
+    }
+
+    function limitesPantallaChat(rect) {
+      const movil = esPantallaMovilChat();
+      const margenX = movil ? 12 : 20;
+      const margenTop = movil ? 118 : 84;
+      const margenBottom = movil ? 16 : 20;
+      const maxX = Math.max(margenX, window.innerWidth - rect.width - margenX);
+      const maxY = Math.max(margenTop, window.innerHeight - rect.height - margenBottom);
+      return { margenX, margenTop, margenBottom, maxX, maxY };
+    }
+
+    function posicionarPanelSegunLauncher() {
+      const rect = launcher.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const abreHaciaAbajo = rect.top < vh * 0.45;
+
+      if (vw <= 480) {
+        panel.style.left = "12px";
+        panel.style.right = "12px";
+        panel.style.width = "auto";
+        if (abreHaciaAbajo) {
+          const topPanel = Math.round(rect.bottom + 10);
+          panel.style.top = topPanel + "px";
+          panel.style.bottom = "auto";
+          panel.style.maxHeight = Math.max(260, vh - topPanel - 14) + "px";
+        } else {
+          const bottomPanel = Math.round(vh - rect.top + 10);
+          panel.style.bottom = bottomPanel + "px";
+          panel.style.top = "auto";
+          panel.style.maxHeight = Math.max(260, rect.top - 14) + "px";
+        }
+        return;
+      }
+
+      const enMitadDerecha = (rect.left + rect.width / 2) > (vw / 2);
+      panel.style.width = "372px";
+      if (enMitadDerecha) {
+        panel.style.right = Math.max(16, Math.round(vw - rect.right)) + "px";
+        panel.style.left = "auto";
+      } else {
+        panel.style.left = Math.max(16, Math.round(rect.left)) + "px";
+        panel.style.right = "auto";
+      }
+
+      if (abreHaciaAbajo) {
+        const topPanel = Math.round(rect.bottom + 10);
+        panel.style.top = topPanel + "px";
+        panel.style.bottom = "auto";
+        panel.style.maxHeight = Math.max(300, vh - topPanel - 20) + "px";
+      } else {
+        const bottomPanel = Math.round(vh - rect.top + 10);
+        panel.style.bottom = bottomPanel + "px";
+        panel.style.top = "auto";
+        panel.style.maxHeight = Math.max(300, rect.top - 20) + "px";
+      }
+    }
+
+    function aplicarPosicionInicialOGuardada() {
+      const rect = launcher.getBoundingClientRect();
+      const lim = limitesPantallaChat(rect);
+      let guardada = null;
+      try {
+        guardada = JSON.parse(localStorage.getItem(clavePosicionChat()) || "null");
+      } catch (_) {}
+
+      let lado = guardada && (guardada.lado === "left" || guardada.lado === "right")
+        ? guardada.lado
+        : (esPantallaMovilChat() ? "right" : "left");
+
+      let topObjetivo;
+      if (guardada && typeof guardada.topRatio === "number" && !Number.isNaN(guardada.topRatio)) {
+        topObjetivo = Math.round(guardada.topRatio * window.innerHeight);
+      } else {
+        // Por defecto: en movil arriba a la derecha bajo categorias (no estorba); en PC abajo a la izquierda
+        topObjetivo = esPantallaMovilChat() ? 126 : lim.maxY;
+      }
+
+      const finalLeft = lado === "left" ? lim.margenX : lim.maxX;
+      const finalTop = Math.min(Math.max(topObjetivo, lim.margenTop), lim.maxY);
+
+      launcher.style.left = finalLeft + "px";
+      launcher.style.top = finalTop + "px";
+      launcher.style.right = "auto";
+      launcher.style.bottom = "auto";
+
+      if (panel.classList.contains("abierto")) {
+        posicionarPanelSegunLauncher();
+      }
+    }
+
+    aplicarPosicionInicialOGuardada();
+    window.addEventListener("resize", aplicarPosicionInicialOGuardada);
+
+    let pointerIdActivo = null;
+    let startX = 0;
+    let startY = 0;
+    let offsetX = 0;
+    let offsetY = 0;
+    let arrastrando = false;
+    let huboArrastre = false;
+    let holdTimer = null;
+
+    function iniciarModoArrastre() {
+      if (arrastrando) return;
+      arrastrando = true;
+      huboArrastre = true;
+      launcher.classList.remove("acoplando");
+      launcher.classList.add("arrastrando");
+      if (navigator.vibrate) {
+        try { navigator.vibrate(15); } catch (_) {}
+      }
+    }
+
+    launcher.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      pointerIdActivo = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = launcher.getBoundingClientRect();
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+      arrastrando = false;
+      huboArrastre = false;
+
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (pointerIdActivo !== null) iniciarModoArrastre();
+      }, 180);
+
+      try { launcher.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    launcher.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== pointerIdActivo) return;
+      const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+      if (!arrastrando && dist > 6) {
+        clearTimeout(holdTimer);
+        iniciarModoArrastre();
+      }
+      if (!arrastrando) return;
+
+      const rect = launcher.getBoundingClientRect();
+      const lim = limitesPantallaChat(rect);
+      const rawX = e.clientX - offsetX;
+      const rawY = e.clientY - offsetY;
+      const clampedX = Math.min(Math.max(rawX, lim.margenX), lim.maxX);
+      const clampedY = Math.min(Math.max(rawY, lim.margenTop), lim.maxY);
+
+      launcher.style.left = clampedX + "px";
+      launcher.style.top = clampedY + "px";
+      launcher.style.right = "auto";
+      launcher.style.bottom = "auto";
+    });
+
+    function finalizarArrastre(e) {
+      if (e.pointerId !== pointerIdActivo) return;
+      clearTimeout(holdTimer);
+      try { launcher.releasePointerCapture(e.pointerId); } catch (_) {}
+      pointerIdActivo = null;
+
+      if (!arrastrando) return;
+      arrastrando = false;
+      launcher.classList.remove("arrastrando");
+      launcher.classList.add("acoplando");
+
+      const rect = launcher.getBoundingClientRect();
+      const lim = limitesPantallaChat(rect);
+      const centroX = rect.left + rect.width / 2;
+      const lado = centroX < (window.innerWidth / 2) ? "left" : "right";
+      const finalLeft = lado === "left" ? lim.margenX : lim.maxX;
+      const finalTop = Math.min(Math.max(rect.top, lim.margenTop), lim.maxY);
+
+      launcher.style.left = finalLeft + "px";
+      launcher.style.top = finalTop + "px";
+
+      try {
+        localStorage.setItem(clavePosicionChat(), JSON.stringify({
+          lado,
+          topRatio: finalTop / Math.max(1, window.innerHeight)
+        }));
+      } catch (_) {}
+
+      if (panel.classList.contains("abierto")) {
+        setTimeout(posicionarPanelSegunLauncher, 40);
+      }
+      setTimeout(() => launcher.classList.remove("acoplando"), 300);
+    }
+
+    launcher.addEventListener("pointerup", finalizarArrastre);
+    launcher.addEventListener("pointercancel", finalizarArrastre);
+
+    launcher.addEventListener("click", (e) => {
+      if (huboArrastre) {
+        e.preventDefault();
+        e.stopPropagation();
+        huboArrastre = false;
+        return;
+      }
+      const vaAAbrir = !panel.classList.contains("abierto");
+      if (vaAAbrir) posicionarPanelSegunLauncher();
       panel.classList.toggle("abierto");
       waBarEl.href = linkWa();
       if (panel.classList.contains("abierto")) inputEl.focus();
