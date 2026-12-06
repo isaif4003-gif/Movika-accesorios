@@ -141,7 +141,7 @@
   }
 
   function esModoVitrina() {
-    return /(?:^|[?&])vitrina/i.test(window.location.search || "") || /vitrina/i.test(window.location.hash || "");
+    return /(?:^|[?&])vitrina/i.test(window.location.search || "") || /vitrina/i.test(window.location.hash || "") || /^\/vitrina(?:\/|$)/i.test(window.location.pathname || "");
   }
 
   function leerStorageJSON(clave, respaldo) {
@@ -425,7 +425,7 @@
       }
     }
 
-    const urlBaseVitrina = window.location.pathname + (window.location.search || "?vitrina");
+    const urlBaseVitrina = /^\/vitrina/i.test(window.location.pathname) ? (window.location.pathname + window.location.search) : (window.location.pathname + (window.location.search || "?vitrina"));
     if (!window.history.state || !window.history.state.vistaVitrina) {
       window.history.replaceState({ vistaVitrina: "inicio" }, "", urlBaseVitrina);
     }

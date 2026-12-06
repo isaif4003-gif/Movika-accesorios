@@ -1,10 +1,10 @@
 {
-  "id": "/?vitrina",
+  "id": "/vitrina",
   "name": "Movika Accesorios · Plata 925",
   "short_name": "Movika",
   "description": "Catálogo oficial de joyería en Plata Ley 925, rastreo de pedidos y asesor en línea.",
-  "start_url": "/?vitrina",
-  "scope": "/",
+  "start_url": "/vitrina",
+  "scope": "/vitrina",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#faf9f6",

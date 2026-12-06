@@ -1,4 +1,4 @@
-const CACHE_NAME = "movika-pwa-v1";
+const CACHE_NAME = "movika-pwa-v2";
 const STATIC_ASSETS = [
   "/css/styles.css",
   "/manifest-cliente.json",
@@ -48,7 +48,7 @@ self.addEventListener("fetch", (event) => {
 // Al tocar una notificacion nativa en Movika Admin, abrir o enfocar el panel
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/admin";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsArr) => {
       for (const client of clientsArr) {

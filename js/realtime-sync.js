@@ -6,7 +6,7 @@
   const STORAGE_CARRITO = "movika_vitrina_carrito_invitado_v1";
 
   function esVitrina() {
-    return new URLSearchParams(window.location.search).has("vitrina") ||
+    return (new URLSearchParams(window.location.search).has("vitrina") || /^\/vitrina(?:\/|$)/i.test(window.location.pathname || "")) ||
       Boolean(document.body && document.body.classList.contains("modo-vitrina"));
   }
 

@@ -7,7 +7,15 @@
   <meta name="theme-color" content="#faf9f6">
   <script>
     (function () {
-      var esVit = window.location.search.indexOf("vitrina") !== -1;
+      var esVit = /(?:^|[?&])vitrina/i.test(window.location.search || "") || /^\/vitrina(?:\/|$)/i.test(window.location.pathname || "");
+      try {
+        if (esVit && !/^\/vitrina/i.test(window.location.pathname || "")) {
+          var qLimpia = window.location.search.replace(/([?&])vitrina(?:=[^&]*)?&?/i, "$1").replace(/[?&]$/, "");
+          window.history.replaceState(null, "", "/vitrina" + qLimpia + window.location.hash);
+        } else if (!esVit && (window.location.pathname === "/" || window.location.pathname === "/index.html")) {
+          window.history.replaceState(null, "", "/admin" + window.location.search + window.location.hash);
+        }
+      } catch (_) {}
       var manifest = document.createElement("link");
       manifest.rel = "manifest";
       manifest.href = esVit ? "/manifest-cliente.json" : "/manifest-admin.json";

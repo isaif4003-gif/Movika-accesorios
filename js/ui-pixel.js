@@ -435,7 +435,7 @@
             </p>
             <div class="escaparate-controles">
               <button type="button" class="boton" data-ir="pedido">+ Nuevo pedido</button>
-              <a href="?vitrina" target="_blank" rel="noopener" class="boton boton-chico">Abrir vitrina para clientes &nearr;</a>
+              <a href="/vitrina" target="_blank" rel="noopener" class="boton boton-chico">Abrir vitrina para clientes &nearr;</a>
             </div>
           </div>
 
