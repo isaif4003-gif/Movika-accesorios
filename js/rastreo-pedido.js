@@ -547,7 +547,7 @@
     );
 
     // Quitar subrayado activo de las categorias mientras Rastreo este abierto
-    document.querySelectorAll(".pd-cat-btn.activa").forEach((b) => b.classList.remove("activa"));
+    document.querySelectorAll(".pd-cat-bar .activa, .pd-cat-bar .activo, [data-abrir-cat].activa").forEach((b) => { if (b.id !== "mv-track-nav-btn") b.classList.remove("activa", "activo"); });
 
     const megaMenu = document.getElementById("pd-mega-menu");
     if (megaMenu) megaMenu.classList.remove("abierto");
